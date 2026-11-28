@@ -1,6 +1,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <cctype>
 using namespace std;
 
 
@@ -9,6 +10,9 @@ using namespace std;
 // ============================================================
 
 // Статус операції для майбутнього стеку скасування (Undo)
+const int LOAN_DAYS = 14;
+const int FINE_PER_DAY = 2;
+
 enum class OperationType {
     ISSUE,  // ВИДАЧА
     RETURN  // ПОВЕРНЕННЯ
@@ -28,11 +32,11 @@ struct Book {
 // Перевантаження оператора << для зручного виводу книги через cout << book
 ostream& operator<<(ostream& os, const Book& book) {
     os << "[" << book.id << "] "
-       << book.title << " | "
-       << book.author << " | "
-       << book.year << " | "
-       << "вільних: " << book.availableCopies << "/" << book.totalCopies
-       << " (видач: " << book.borrowCount << ")";
+        << book.title << " | "
+        << book.author << " | "
+        << book.year << " | "
+        << "вільних: " << book.availableCopies << "/" << book.totalCopies
+        << " (видач: " << book.borrowCount << ")";
     return os;
 }
 
@@ -78,6 +82,12 @@ void pushBook(BookArray& arr, const Book& book) {
 
     arr.data[arr.size] = book;
     arr.size++;
+}
+void removeBookAt(BookArray& arr, int index){
+    arr.size--;
+    for (int i = index; i < arr.size; i++) {
+        arr.data[i] = arr.data[i + 1];
+    }
 }
 
 // Пошук індексу книги за id (повертає -1, якщо не знайдено)
@@ -136,6 +146,40 @@ void freeLoans(LoanNode*& head) {
     }
 }
 
+//Допоміжна функція для переводу тексту в нижній регістр, бо toLower змінює 1 char
+string toLower(string str) {
+    for (int i = 0; i < str.length(); i++)
+    {
+        str[i] = char(tolower(str[i]));
+    }
+    return str;
+}
+
+LoanNode* findLoan(LoanNode* head, int bookId, const string& reader) {
+
+    for (LoanNode* cur = head; cur != nullptr; cur = cur->next) {
+        if (cur->bookId == bookId && ((toLower(cur->readerName) == toLower(reader)))) { return cur; }
+    }
+    return nullptr;
+}
+bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay) {
+    LoanNode* prev = nullptr;
+    LoanNode* cur = head;
+    while (cur != nullptr) {
+        if (cur->bookId == bookId && cur->issueDay == issueDay && (toLower(cur->readerName) == toLower(reader))) {
+            if (prev) {
+               prev->next = cur->next;
+            }
+            else { head = cur->next; }
+            delete cur;
+            return true;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+    return false;
+}
+
 // ============================================================
 // 4. ДОПОМІЖНІ ФУНКЦІЇ БЕЗПЕЧНОГО ВВОДУ
 // ============================================================
@@ -155,17 +199,48 @@ int readInt(const string& prompt) {
     }
 }
 
+bool isLatinText(const string& s) {
+    for (int i = 0; i < s.length(); i++)
+    {
+        if (s[i] < 32 || s[i] > 126) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Безпечне зчитування непорожнього рядка
 string readNonEmptyLine(const string& prompt) {
     string line;
+    bool isLineEmpty = false;
+
     while (true) {
         cout << prompt;
         getline(cin, line);
+        isLineEmpty = true;
         if (!line.empty()) {
-            return line;
+            isLineEmpty = false;
+        }
+        if (isLatinText(line) && !isLineEmpty) { 
+            return line; 
         }
         cout << "Поле не може бути порожнім. Спробуйте ще раз.\n";
     }
+}
+
+//Порахувати кількість прострочених днів
+int calcOverdue(int issueDay, int currentDay) {
+    int overdue = currentDay - (issueDay + LOAN_DAYS);
+    return overdue > 0 ? overdue : 0;
+}
+//Прострочені дні у грн
+int calcFine(int issueDay, int currentDay) {
+    return calcOverdue(issueDay, currentDay) * FINE_PER_DAY;
+}
+
+int totalFine(const LoanNode* node, int day) {          // рекурсивна сума по списку
+    if (node == nullptr) return 0;
+    return calcFine(node->issueDay, day) + totalFine(node->next, day);
 }
 
 // ============================================================
@@ -256,10 +331,139 @@ void issueBook(BookArray& books, LoanNode*& loansHead) {
     addLoan(loansHead, id, readerName, day);
 
     cout << "Видано \"" << books.data[index].title << "\" читачеві " << readerName
-         << " у день " << day << ". Залишилось вільних: "
-         << books.data[index].availableCopies << "/" << books.data[index].totalCopies << "\n";
+        << " у день " << day << ". Залишилось вільних: "
+        << books.data[index].availableCopies << "/" << books.data[index].totalCopies << "\n";
 }
 
+
+
+void findByName(BookArray books) {
+    string query;
+
+    //Зчитуємо весь рядок з пробілами якщо юзер введе James Clear
+    query = readNonEmptyLine("Введіть назву книги або автора: ");
+    query = toLower(query);
+
+    int found = 0;
+    for (int i = 0; i < books.size; i++)
+    {
+        string lowerTitle = toLower(books.data[i].title);
+        string lowerAuthor = toLower(books.data[i].author);
+
+        if (lowerTitle.find(query) != string::npos || lowerAuthor.find(query) != string::npos)
+        {
+            cout << "Знайдено: " << books.data[i];
+            found++;
+        }
+    }
+    if (found==0) {
+        cout << "Книг або авторів за запитом '" << query << "' не знайдено!" << endl;
+    }
+}
+
+void recieveBook(BookArray books, LoanNode* head){
+
+    int id = readInt("Введіть ID книги: ");
+    int index = findBookIndexById(books, id);
+    if (index == -1) { 
+        cout << "Помилка: книгу з ID " << id << " не знайдено.\n"; 
+        return; 
+    }
+    //add валідація на ім'я
+    string readerName = readNonEmptyLine("Введіть ім'я читача (латиницею): ");
+
+    int day = readInt("Введіть день повернення (додатне ціле число): ");
+    if (day <= 0) { 
+        cout << "Помилка: день має бути більшим за 0.\n";
+        return; 
+    }
+
+    LoanNode* loan = findLoan(head, id, readerName);
+    if (loan == nullptr) { 
+        cout << "Помилка: у читача " << readerName << " немає цієї книги." << endl; 
+        return;
+    }
+    if (day < loan->issueDay) { 
+        cout << "Помилка: день повернення раніше за день видачі." << endl;
+        return;
+    }
+
+    int issueDay = loan->issueDay;
+    string realName = loan->readerName;
+    int overdue = calcOverdue(issueDay, day);
+    int fine = calcFine(issueDay, day);
+
+    removeLoan(head, id, realName, issueDay);
+    books.data[index].availableCopies++;
+
+    cout << "Книгу \"" << books.data[index].title << "\" повернено. Прострочення: " << overdue << " дн. Штраф: " << fine << " грн\n";
+}
+
+
+
+void debtorsOnDay(BookArray& books, LoanNode*& head){
+    int day = readInt("Введіть день перевірки: ");
+    if (day <= 0) { 
+        cout << "Помилка: день має бути більшим за 0." << endl;
+        return; 
+    }
+    bool any = false;
+    
+    for (LoanNode* cur = head; cur != nullptr; cur = cur->next) {
+        int overdue = calcOverdue(cur->issueDay, day);
+        if (overdue > 0) {
+            any = true;
+            int index = findBookIndexById(books, cur->bookId);
+            cout << cur->readerName << ": " << (index != -1 ? books.data[index].title : "?") << " " << overdue << " дн. (" << overdue * FINE_PER_DAY << " грн)\n";
+        }
+    }
+    if (!any) cout << "Боржників немає.\n";
+    else cout << "Разом: " << totalFine(head, day) << " грн\n";
+}
+
+//Рахує по проперті яке Саня створив
+void bestSeller(const BookArray& books) {
+    int maxCount = 0;
+    for (int i = 0; i < books.size; i++) {
+        if (books.data[i].borrowCount > maxCount) {
+            maxCount = books.data[i].borrowCount;
+        }
+    }
+
+    if (maxCount == 0) { 
+        cout << "Видач ще не було." << endl; 
+        return; 
+    }
+
+    for (int i = 0; i < books.size; i++) {
+        if (books.data[i].borrowCount == maxCount) {
+            cout << books.data[i].title << " (" << maxCount << " видач)\n";
+        }
+    }
+            
+}
+
+void sortByYear(){
+    //скоро буде
+}
+void deleteBook(BookArray& books){
+    int id = readInt("Введіть ID книги для видалення");
+    int index = findBookIndexById(books, id);
+    if (index == -1) {
+        cout << "Книгу з таким ID не знайдено!" << endl;
+        return;
+    }
+    if (books.data[index].availableCopies != books.data[index].totalCopies) {
+        cout << "Заборонено, хоч один примірник у читача" << endl;
+        return;
+    }
+    removeBookAt(books, index);
+    cout << "Книга: " << books.data[index].title << " була видалена" << endl;
+}
+
+void undoLastOperation(){
+    //Останній крок
+}
 
 // 6. ТЕСТОВИЙ MAIN
 
@@ -281,21 +485,42 @@ int main() {
         int choice = readInt("Оберіть пункт меню: ");
 
         switch (choice) {
-            case 0:
-                cout << "Вихід з програми...\n";
-                running = false;
-                break;
-            case 1:
-                addBook(books);
-                break;
-            case 2:
-                ShowAllBooks(books);
-                break;
-            case 4:
-                issueBook(books, loansHead);
-                break;
-            default:
-                cout << "Невідомий пункт меню. Спробуйте ще раз.\n";
+        case 0:
+            cout << "Вихід з програми...\n";
+            running = false;
+            break;
+        case 1:
+            addBook(books);
+            break;
+        case 2:
+            ShowAllBooks(books);
+            break;
+        case 3:
+            findByName(books);
+            break;
+        case 4:
+            issueBook(books, loansHead);
+            break;
+        case 5:
+            //recieveBook();
+            break;
+        case 6:
+            //debtorsOnDay();
+            break;
+        case 7:
+            bestSeller(books);
+            break;
+        case 8:
+            sortByYear();
+            break;
+        case 9:
+            deleteBook(books);
+            break;
+        case 10:
+            undoLastOperation();
+            break;
+        default:
+            cout << "Невідомий пункт меню. Спробуйте ще раз.\n";
         }
     }
 
