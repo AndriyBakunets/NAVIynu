@@ -46,9 +46,9 @@ ostream& operator<<(ostream& os, const Book& book) {
 
 //Допоміжна функція для переводу тексту в нижній регістр, бо toLower змінює 1 char
 string toLower(string str) {
-    for (int i = 0; i < str.length(); i++)
+    for (size_t i = 0; i < str.length(); i++)
     {
-        str[i] = char(tolower(str[i]));
+        str[i] = static_cast<char>(tolower(static_cast<unsigned char>(str[i])));
     }
     return str;
 }
@@ -193,7 +193,7 @@ int readInt(const string& prompt) {
     int value = 0;
     while (true) {
         cout << prompt;
-        if (cin >> value) {
+        if (cin >> value && cin.peek() == '\n') {
             cin.ignore(numeric_limits<streamsize>::max(), '\n'); //numeric_limits<streamsize>::max() це тіпа те соме що ми писали 10000, '\n' але більш безпечний варіант
             return value;
         }
@@ -207,10 +207,10 @@ int readInt(const string& prompt) {
     }
 }
 
-bool isBlank(const string& s) { return s.find_first_not_of(' ') == string::npos; }
+bool isBlank(const string& s) { return s.find_first_not_of(" \t\r") == string::npos; }
 
 bool isLatinText(const string& s) {
-    for (int i = 0; i < s.length(); i++)
+    for (size_t i = 0; i < s.length(); i++)
     {
         if (s[i] < 32 || s[i] > 126) {
             return false;
@@ -219,13 +219,16 @@ bool isLatinText(const string& s) {
     return true;
 }
 bool isValidName(const string& s) {
-    for (int i = 0; i < s.length(); i++)
-    {
-        if (!isalpha(s[i]) && s[i] != ' ' && s[i] != '-' && s[i] != '\'') {
+    bool hasLetter = false;
+    for (size_t i = 0; i < s.length(); i++) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (isalpha(c)) {
+            hasLetter = true;
+        } else if (c != ' ' && c != '-' && c != '\'') {
             return false;
         }
     }
-    return true;
+    return hasLetter;
 }
 
 // Безпечне зчитування непорожнього рядка
@@ -235,6 +238,12 @@ string readLine(const string& prompt, bool nameOnly = false) {
         cout << prompt;
         if (!getline(cin, line)) return "";           // кінець вводу (Ctrl+Z / Ctrl+D)
         if (isBlank(line)) { cout << "Поле не може бути порожнім.\n"; continue; }
+
+        // Обрізаємо випадкові пробіли на початку і в кінці рядка
+        size_t start = line.find_first_not_of(" \t\r");
+        size_t end = line.find_last_not_of(" \t\r");
+        line = line.substr(start, end - start + 1);
+
         if (!isLatinText(line)) { cout << "Дозволена лише латиниця.\n"; continue; }
         if (nameOnly && !isValidName(line)) {
             cout << "Ім'я: лише літери, пробіл, '-' та апостроф.\n";
@@ -297,7 +306,13 @@ void addBook(BookArray& books) {
     }
 
     string title = readLine("Введіть назву книги (латиницею): ");
-    string author = readLine("Введіть автора (латиницею): ");
+    if (title.empty()) {
+        return;
+    }
+    string author = readLine("Введіть автора (латиницею): ", true);
+    if (author.empty()) {
+        return;
+    }
     int year = readInt("Введіть рік видання: ");
     if (year <= 0) {
         cout << "Помилка: рік має бути додатним.\n";
@@ -351,6 +366,9 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     }
 
     string readerName = readLine("Введіть ім'я читача (латиницею): ", true);
+    if (readerName.empty()) {
+        return;
+    }
     if (countReaderLoans(loansHead, readerName) >= MAX_BOOKS_PER_READER) {
         cout << "Відмова: у читача " << readerName << " вже є " << MAX_BOOKS_PER_READER << " книги.\n";
         return;
@@ -380,6 +398,9 @@ void findByName(const BookArray& books) {
 
     //Зчитуємо весь рядок з пробілами якщо юзер введе James Clear
     query = readLine("Введіть назву книги або автора: ");
+    if (query.empty()) {
+        return;
+    }
     query = toLower(query);
 
     int found = 0;
@@ -390,7 +411,7 @@ void findByName(const BookArray& books) {
 
         if (lowerTitle.find(query) != string::npos || lowerAuthor.find(query) != string::npos)
         {
-            cout << "Знайдено: " << books.data[i];
+            cout << "Знайдено: " << books.data[i] << "\n";
             found++;
         }
     }
@@ -409,6 +430,9 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp){
     }
     //add валідація на ім'я
     string readerName = readLine("Введіть ім'я читача (латиницею): ",true);
+    if (readerName.empty()) {
+        return;
+    }
 
     int day = readInt("Введіть день повернення (додатне ціле число): ");
     if (day <= 0) { 
@@ -552,13 +576,16 @@ void undoLastOperation(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) 
         }
     }
     else {
-        if (books.data[index].availableCopies > 0) {
+        if (books.data[index].availableCopies <= 0) {
+            cout << "Неможливо скасувати: немає вільних примірників.\n";
+        }
+        else if (countReaderLoans(loansHead, op->readerName) >= 3) {
+            cout << "Неможливо скасувати: у читача " << op->readerName << " вже є 3 книги.\n";
+        }
+        else {
             addLoan(loansHead, op->bookId, op->readerName, op->issueDay);
             books.data[index].availableCopies--;
             cout << "Скасовано операцію " << op->type << " (книга " << op->bookId << ", читач " << op->readerName << ").\n";
-        }
-        else {
-            cout << "Неможливо скасувати: немає вільних примірників.\n";
         }
     }
     delete op;
@@ -650,7 +677,10 @@ int main() {
 
             if (sortChoice == 1) { sortBool = true; }
             else if (sortChoice == 2) { sortBool = false; }
-            else { break; }
+            else {
+                cout << "Невірний вибір.\n";
+                break;
+            }
         
             sortByYear(books, sortBool);
             break;
