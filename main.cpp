@@ -5,7 +5,6 @@
 #include <cstdio>
 using namespace std;
 
-// правила бібліотеки, міняти тут
 const int LOAN_DAYS = 14;
 const int FINE_PER_DAY = 2;
 const int MAX_BOOKS_PER_READER = 3;
@@ -38,7 +37,6 @@ ostream& operator<<(ostream& os, const Book& book) {
     char copies[64];
     snprintf(copies, sizeof(copies), "%d/%d", book.availableCopies, book.totalCopies);
 
-    // %-22.22s ще й обрізає довгі назви, інакше таблиця їде
     char line[256];
     snprintf(line, sizeof(line), "  | #%-4d | %-22.22s | %-16.16s | %-4d | %-7s | %-5d |",
              book.id,
@@ -61,13 +59,13 @@ string toLower(string str) {
 }
 
 // свій динамічний масив замість vector
-// коли місця нема - capacity x2 і копіюємо все в новий
 struct BookArray {
     Book* data;
     int size;
     int capacity;
 };
 
+// основні функції
 void initBookArray(BookArray& arr) {
     arr.capacity = 4;
     arr.size = 0;
@@ -99,7 +97,6 @@ void pushBook(BookArray& arr, const Book& book) {
     arr.size++;
 }
 
-// просто зсуваємо все що справа на одну позицію вліво
 void removeBookAt(BookArray& arr, int index) {
     arr.size--;
     for (int i = index; i < arr.size; i++) {
@@ -134,7 +131,6 @@ void addLoan(LoanNode*& head, int bookId, const string& readerName, int issueDay
     head = newNode;
 }
 
-// імена порівнюємо без урахування регістру
 int countReaderLoans(const LoanNode* head, const string& readerName) {
     int count = 0;
     const LoanNode* current = head;
@@ -185,7 +181,7 @@ bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay)
     return false;
 }
 
-// перевіряємо що після числа одразу кінець рядка, щоб "12abc" не пройшло
+// перевіряємо що після числа одразу кінець рядка
 int readInt(const string& prompt) {
     int value = 0;
     while (true) {
@@ -221,7 +217,7 @@ string trimSpaces(const string& s) {
     return s.substr(start, end - start + 1);
 }
 
-// тільки латиниця бо кирилиця в utf-8 це по 2 байти і printf ламає вирівнювання таблиць
+// тільки латиниця
 bool isLatinText(const string& s) {
     for (size_t i = 0; i < s.length(); i++) {
         if (s[i] < 32 || s[i] > 126) {
@@ -269,7 +265,6 @@ string readLine(const string& prompt, bool nameOnly = false) {
     }
 }
 
-// прострочка рахуеться після issueDay + LOAN_DAYS, в останній день ще без штрафу
 int calcOverdue(int issueDay, int currentDay) {
     int overdue = currentDay - (issueDay + LOAN_DAYS);
     if (overdue < 0) {
@@ -397,7 +392,7 @@ void showAllBooks(const BookArray& books) {
     printf("  +-------+------------------------+------------------+------+---------+-------+\n");
 }
 
-// спочатку всі перевірки, і тільки в кінці щось змінюємо
+// спочатку всі перевірки і тільки в кінці щось змінюємо
 void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     int id = readInt("> ID книги для видачі       : ");
     int index = findBookIndexById(books, id);
@@ -508,8 +503,6 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
         return;
     }
 
-    // копіюємо дані до removeLoan, після нього loan вже видалений (dangling pointer)
-    // і імя беремо з позички, щоб у стеку було з тим регістром що при видачі
     int issueDay = loan->issueDay;
     string realName = loan->readerName;
     int overdue = calcOverdue(issueDay, day);
@@ -578,7 +571,7 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
     }
 }
 
-// лідерів може бути кілька з однаковою кількістю видач, тому друкуємо всіх а не першу
+// друк лідерів (лідерів може бути кілька з однаковою кількістю видач тому друкуються всі)
 void bestSeller(const BookArray& books) {
     int maxCount = 0;
     for (int i = 0; i < books.size; i++) {
@@ -644,7 +637,7 @@ void deleteBook(BookArray& books) {
         printf("\n[ ! ] Помилка: книгу з ID #%d не знайдено!\n\n", id);
         return;
     }
-    // якщо є хоч один примірник на руках - не даємо видалити, інакше позички повиснуть без книги
+    // якщо є хоч один примірник на руках - не даємо видалити, інакше вказівники повиснуть без книги
     if (books.data[index].availableCopies != books.data[index].totalCopies) {
         printf("\n  [ ! ] Відмова: книга \"%s\" зараз на руках (%d/%d вільних).\n\n",
                books.data[index].title.c_str(),
@@ -813,7 +806,7 @@ void printUndoHeader() {
     printf("   [ Скасування останньої дії ]\n\n");
 }
 
-// видача без перевірок, тільки для тестових даних
+// допоміжна функція для початкового заповнення(ініціалізації) бази даних тестовими даними про видачу книг
 void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const string& reader, int day) {
     int index = findBookIndexById(books, id);
     books.data[index].availableCopies--;
