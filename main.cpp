@@ -278,12 +278,12 @@ int calcOverdue(int issueDay, int currentDay) {
     return overdue;
 }
 
-int calcFine(int issueDay, int currentDay) {
-    return calcOverdue(issueDay, currentDay) * FINE_PER_DAY;
+long long calcFine(int issueDay, int currentDay) {
+    return (long long)calcOverdue(issueDay, currentDay) * FINE_PER_DAY;
 }
 
 // Рекурсивний підрахунок суми штрафів по списку позичок
-int totalFine(const LoanNode* node, int day) {
+long long totalFine(const LoanNode* node, int day) {
     if (node == nullptr) {
         return 0;
     }
@@ -513,7 +513,7 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     int issueDay = loan->issueDay;
     string realName = loan->readerName;
     int overdue = calcOverdue(issueDay, day);
-    int fine = calcFine(issueDay, day);
+    long long fine = calcFine(issueDay, day);
 
     removeLoan(head, id, realName, issueDay);
     pushOp(undoOp, OperationType::RETURN, id, realName, issueDay, day);
@@ -524,7 +524,7 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     snprintf(daysInfo, sizeof(daysInfo), "День %d -> День %d", issueDay, day);
 
     char fineInfo[128];
-    snprintf(fineInfo, sizeof(fineInfo), "%d дн. (Штраф: %d грн)", overdue, fine);
+    snprintf(fineInfo, sizeof(fineInfo), "%d дн. (Штраф: %lld грн)", overdue, fine);
 
     printf("\n  +--------- Книгу успішно прийнято ---------+\n");
     printf("  | Книга   : %-30.30s |\n", books.data[index].title.c_str());
@@ -564,7 +564,7 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
             snprintf(overdueStr, sizeof(overdueStr), "%d дн.", overdue);
 
             char fineStr[64];
-            snprintf(fineStr, sizeof(fineStr), "%d грн", overdue * FINE_PER_DAY);
+            snprintf(fineStr, sizeof(fineStr), "%lld грн", calcFine(cur->issueDay, day));
 
             printf("  | %-18.18s | %-22.22s | %-12s | %-13s |\n",
                    cur->readerName.c_str(), title, overdueStr, fineStr);
@@ -574,7 +574,7 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
         printf("\n  [ OK ] На день %d боржників немає.\n\n", day);
     } else {
         printf("  +--------------------+------------------------+------------+------------+\n");
-        printf("  [ ! ] Загальна сума штрафів на день %d: %d грн\n\n", day, totalFine(head, day));
+        printf("  [ ! ] Загальна сума штрафів на день %d: %lld грн\n\n", day, totalFine(head, day));
     }
 }
 
@@ -959,6 +959,5 @@ int main() {
     freeBookArray(books);
     freeOps(undoTop);
 
-    cout << "Пам'ять звільнено. До побачення!\n";
     return 0;
 }
