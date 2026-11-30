@@ -5,25 +5,24 @@
 #include <cstdio>
 using namespace std;
 
-
-// ============================================================
-// 1. ОСНОВНІ ТИПИ ДАНИХ (enum, struct, operator<<)
-// ============================================================
-
-// Статус операції для майбутнього стеку скасування (Undo)
 const int LOAN_DAYS = 14;
 const int FINE_PER_DAY = 2;
+const int MAX_BOOKS_PER_READER = 3;
 
 enum class OperationType {
-    ISSUE,  // ВИДАЧА
-    RETURN  // ПОВЕРНЕННЯ
+    ISSUE,
+    RETURN
 };
 
 ostream& operator<<(ostream& os, OperationType type) {
-    return os << (type == OperationType::ISSUE ? "ВИДАЧА" : "ПОВЕРНЕННЯ");
+    if (type == OperationType::ISSUE) {
+        os << "ВИДАЧА";
+    } else {
+        os << "ПОВЕРНЕННЯ";
+    }
+    return os;
 }
 
-// Структура книги
 struct Book {
     int id;
     string title;
@@ -31,10 +30,9 @@ struct Book {
     int year;
     int totalCopies;
     int availableCopies;
-    int borrowCount; // скільки разів книгу видавали за весь час (для "Найпопулярнішої")
+    int borrowCount;
 };
 
-// Перевантаження оператора << для зручного виводу книги через cout << book
 ostream& operator<<(ostream& os, const Book& book) {
     char copies[64];
     snprintf(copies, sizeof(copies), "%d/%d", book.availableCopies, book.totalCopies);
@@ -52,18 +50,13 @@ ostream& operator<<(ostream& os, const Book& book) {
     return os;
 }
 
-//Допоміжна функція для переводу тексту в нижній регістр, бо toLower змінює 1 char
 string toLower(string str) {
-    for (size_t i = 0; i < str.length(); i++)
-    {
-        str[i] = static_cast<char>(tolower(static_cast<unsigned char>(str[i])));
+    for (size_t i = 0; i < str.length(); i++) {
+        unsigned char c = (unsigned char)str[i];
+        str[i] = (char)tolower(c);
     }
     return str;
 }
-
-// ============================================================
-// 2. ДИНАМІЧНИЙ МАСИВ КНИГ
-// ============================================================
 
 struct BookArray {
     Book* data;
@@ -71,14 +64,12 @@ struct BookArray {
     int capacity;
 };
 
-// Ініціалізація порожнього динамічного масиву
 void initBookArray(BookArray& arr) {
     arr.capacity = 4;
     arr.size = 0;
     arr.data = new Book[arr.capacity];
 }
 
-// Звільнення пам'яті динамічного масиву
 void freeBookArray(BookArray& arr) {
     delete[] arr.data;
     arr.data = nullptr;
@@ -86,7 +77,6 @@ void freeBookArray(BookArray& arr) {
     arr.capacity = 0;
 }
 
-// Додавання книги в кінець масиву (з подвоєнням ємності при потребі)
 void pushBook(BookArray& arr, const Book& book) {
     if (arr.size == arr.capacity) {
         int newCapacity = arr.capacity * 2;
@@ -112,7 +102,6 @@ void removeBookAt(BookArray& arr, int index) {
     }
 }
 
-// Пошук індексу книги за id (повертає -1, якщо не знайдено)
 int findBookIndexById(const BookArray& arr, int id) {
     for (int i = 0; i < arr.size; i++) {
         if (arr.data[i].id == id) {
@@ -122,10 +111,6 @@ int findBookIndexById(const BookArray& arr, int id) {
     return -1;
 }
 
-// ============================================================
-// 3. ОДНОЗВ'ЯЗНИЙ СПИСОК ПОЗИЧОК
-// ============================================================
-
 struct LoanNode {
     int bookId;
     string readerName;
@@ -133,7 +118,6 @@ struct LoanNode {
     LoanNode* next;
 };
 
-// Додати нову позичку на початок списку
 void addLoan(LoanNode*& head, int bookId, const string& readerName, int issueDay) {
     LoanNode* newNode = new LoanNode;
     newNode->bookId = bookId;
@@ -144,7 +128,6 @@ void addLoan(LoanNode*& head, int bookId, const string& readerName, int issueDay
     head = newNode;
 }
 
-// Порахувати, скільки книг зараз на руках у конкретного читача
 int countReaderLoans(const LoanNode* head, const string& readerName) {
     int count = 0;
     const LoanNode* current = head;
@@ -159,7 +142,6 @@ int countReaderLoans(const LoanNode* head, const string& readerName) {
     return count;
 }
 
-// Звільнити всю пам'ять списку позичок
 void freeLoans(LoanNode*& head) {
     while (head != nullptr) {
         LoanNode* toDelete = head;
@@ -170,7 +152,9 @@ void freeLoans(LoanNode*& head) {
 
 LoanNode* findLoan(LoanNode* head, int bookId, const string& reader) {
     for (LoanNode* cur = head; cur != nullptr; cur = cur->next) {
-        if (cur->bookId == bookId && ((toLower(cur->readerName) == toLower(reader)))) { return cur; }
+        if (cur->bookId == bookId && toLower(cur->readerName) == toLower(reader)) {
+            return cur;
+        }
     }
     return nullptr;
 }
@@ -179,11 +163,12 @@ bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay)
     LoanNode* prev = nullptr;
     LoanNode* cur = head;
     while (cur != nullptr) {
-        if (cur->bookId == bookId && cur->issueDay == issueDay && (toLower(cur->readerName) == toLower(reader))) {
-            if (prev) {
+        if (cur->bookId == bookId && cur->issueDay == issueDay && toLower(cur->readerName) == toLower(reader)) {
+            if (prev != nullptr) {
                 prev->next = cur->next;
+            } else {
+                head = cur->next;
             }
-            else { head = cur->next; }
             delete cur;
             return true;
         }
@@ -193,20 +178,15 @@ bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay)
     return false;
 }
 
-// ============================================================
-// 4. ДОПОМІЖНІ ФУНКЦІЇ БЕЗПЕЧНОГО ВВОДУ
-// ============================================================
-
-// Безпечне зчитування цілого числа (не ламається від тексту та відкидає хвости типу "30lff")
 int readInt(const string& prompt) {
     int value = 0;
     while (true) {
         cout << prompt;
         if (cin >> value && cin.peek() == '\n') {
-            cin.ignore(numeric_limits<streamsize>::max(), '\n'); //numeric_limits<streamsize>::max() це тіпа те соме що ми писали 10000, '\n' але більш безпечний варіант
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
             return value;
         }
-        if (cin.eof()) {                 // Ctrl+Z / Ctrl+D: інакше цикл без кінця
+        if (cin.eof()) {
             cout << "\nВвід завершено.\n";
             return 0;
         }
@@ -216,11 +196,25 @@ int readInt(const string& prompt) {
     }
 }
 
-bool isBlank(const string& s) { return s.find_first_not_of(" \t\r") == string::npos; }
+string trimSpaces(const string& s) {
+    size_t start = 0;
+    while (start < s.length() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r')) {
+        start++;
+    }
+    if (start == s.length()) {
+        return "";
+    }
+
+    size_t end = s.length() - 1;
+    while (end > start && (s[end] == ' ' || s[end] == '\t' || s[end] == '\r')) {
+        end--;
+    }
+
+    return s.substr(start, end - start + 1);
+}
 
 bool isLatinText(const string& s) {
-    for (size_t i = 0; i < s.length(); i++)
-    {
+    for (size_t i = 0; i < s.length(); i++) {
         if (s[i] < 32 || s[i] > 126) {
             return false;
         }
@@ -231,7 +225,7 @@ bool isLatinText(const string& s) {
 bool isValidName(const string& s) {
     bool hasLetter = false;
     for (size_t i = 0; i < s.length(); i++) {
-        unsigned char c = static_cast<unsigned char>(s[i]);
+        unsigned char c = (unsigned char)s[i];
         if (isalpha(c)) {
             hasLetter = true;
         } else if (c != ' ' && c != '-' && c != '\'') {
@@ -241,20 +235,23 @@ bool isValidName(const string& s) {
     return hasLetter;
 }
 
-// Безпечне зчитування непорожнього рядка
 string readLine(const string& prompt, bool nameOnly = false) {
     string line;
     while (true) {
         cout << prompt;
-        if (!getline(cin, line)) return "";           // кінець вводу (Ctrl+Z / Ctrl+D)
-        if (isBlank(line)) { cout << "[ Поле не може бути порожнім. ]\n"; continue; }
+        if (!getline(cin, line)) {
+            return "";
+        }
 
-        // Обрізаємо випадкові пробіли на початку і в кінці рядка
-        size_t start = line.find_first_not_of(" \t\r");
-        size_t end = line.find_last_not_of(" \t\r");
-        line = line.substr(start, end - start + 1);
-
-        if (!isLatinText(line)) { cout << "[ Дозволена лише латиниця. ]\n"; continue; }
+        line = trimSpaces(line);
+        if (line.empty()) {
+            cout << "[ Поле не може бути порожнім. ]\n";
+            continue;
+        }
+        if (!isLatinText(line)) {
+            cout << "[ Дозволена лише латиниця. ]\n";
+            continue;
+        }
         if (nameOnly && !isValidName(line)) {
             cout << "[ Ім'я: лише літери, пробіл, '-' та апостроф. ]\n";
             continue;
@@ -263,23 +260,26 @@ string readLine(const string& prompt, bool nameOnly = false) {
     }
 }
 
-//Порахувати кількість прострочених днів
 int calcOverdue(int issueDay, int currentDay) {
     int overdue = currentDay - (issueDay + LOAN_DAYS);
-    return overdue > 0 ? overdue : 0;
+    if (overdue < 0) {
+        return 0;
+    }
+    return overdue;
 }
 
-//Прострочені дні у грн
 int calcFine(int issueDay, int currentDay) {
     return calcOverdue(issueDay, currentDay) * FINE_PER_DAY;
 }
 
-int totalFine(const LoanNode* node, int day) {          // рекурсивна сума по списку
-    if (node == nullptr) return 0;
+// Рекурсивний підрахунок суми штрафів по списку позичок
+int totalFine(const LoanNode* node, int day) {
+    if (node == nullptr) {
+        return 0;
+    }
     return calcFine(node->issueDay, day) + totalFine(node->next, day);
 }
 
-//Структура операції для пункту відміни
 struct OpNode {
     OperationType type;
     int bookId;
@@ -290,23 +290,25 @@ struct OpNode {
 };
 
 void pushOp(OpNode*& top, OperationType type, int bookId, const string& reader, int issueDay, int opDay) {
-    top = new OpNode{ type, bookId, reader, issueDay, opDay, top };
+    OpNode* newNode = new OpNode;
+    newNode->type = type;
+    newNode->bookId = bookId;
+    newNode->readerName = reader;
+    newNode->issueDay = issueDay;
+    newNode->opDay = opDay;
+    newNode->next = top;
+
+    top = newNode;
 }
 
 void freeOps(OpNode*& top) {
-    while (top != nullptr) { 
-        OpNode* t = top; 
+    while (top != nullptr) {
+        OpNode* toDelete = top;
         top = top->next;
-        delete t; 
+        delete toDelete;
     }
 }
 
-// ============================================================
-// 5. ОСНОВНІ ФУНКЦІЇ: ДОДАВАННЯ І ВИДАЧА КНИГ
-// ============================================================
-
-
-///////////
 void printBookCard(const Book& book) {
     char info[128];
     snprintf(info, sizeof(info), "%d/%d прим. (видач: %d)", book.availableCopies, book.totalCopies, book.borrowCount);
@@ -320,9 +322,7 @@ void printBookCard(const Book& book) {
     printf("  | Наявно : %-38s |\n", info);
     printf("  +----------------------------------------+\n\n\n");
 }
-////////////////
 
-// Пункт меню 1: Додати книгу
 void addBook(BookArray& books) {
     int id = readInt("> Введіть ID книги (додатне ціле число): ");
     if (id <= 0) {
@@ -367,7 +367,6 @@ void addBook(BookArray& books) {
     printBookCard(newBook);
 }
 
-// Пункт меню 2: Показати всі книги
 void showAllBooks(const BookArray& books) {
     if (books.size == 0) {
         cout << "  У бібліотеці поки немає книг.\n";
@@ -386,10 +385,7 @@ void showAllBooks(const BookArray& books) {
     printf("  +-------+------------------------+------------------+------+---------+-------+\n");
 }
 
-// Пункт меню 4: Видати книгу читачеві
 void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
-    const int MAX_BOOKS_PER_READER = 3;
-
     int id = readInt("> ID книги для видачі       : ");
     int index = findBookIndexById(books, id);
     if (index == -1) {
@@ -419,7 +415,6 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
         return;
     }
 
-    // Оновлюємо дані книги та додаємо позичку в список
     books.data[index].availableCopies--;
     books.data[index].borrowCount++;
     addLoan(loansHead, id, readerName, day);
@@ -440,26 +435,19 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     printf("  +------------------------------------------+\n\n");
 }
 
-
-
 void findByName(const BookArray& books) {
-    string query;
-
-    //Зчитуємо весь рядок з пробілами якщо юзер введе James Clear
-    query = readLine("> Назва книги або автор: ");
+    string query = readLine("> Назва книги або автор: ");
     if (query.empty()) {
         return;
     }
     query = toLower(query);
 
     int found = 0;
-    for (int i = 0; i < books.size; i++)
-    {
+    for (int i = 0; i < books.size; i++) {
         string lowerTitle = toLower(books.data[i].title);
         string lowerAuthor = toLower(books.data[i].author);
 
-        if (lowerTitle.find(query) != string::npos || lowerAuthor.find(query) != string::npos)
-        {
+        if (lowerTitle.find(query) != string::npos || lowerAuthor.find(query) != string::npos) {
             if (found == 0) {
                 printf("\n  +-------+------------------------+------------------+------+---------+-------+\n");
                 printf("  | %-5s | %-27s | %-21s | %-7s | %-13s | %-10s |\n",
@@ -473,38 +461,36 @@ void findByName(const BookArray& books) {
     if (found > 0) {
         printf("  +-------+------------------------+------------------+------+---------+-------+\n");
         printf("  [ OK ] Знайдено книг: %d\n\n", found);
-    }
-    if (found == 0) {
+    } else {
         printf("\n  [ ! ] Книг або авторів за запитом '%s' не знайдено!\n\n", query.c_str());
     }
 }
 
 void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
-
     int id = readInt("> ID книги для повернення   : ");
     int index = findBookIndexById(books, id);
-    if (index == -1) { 
+    if (index == -1) {
         printf("\n  [ ! ] Помилка: книгу з ID #%d не знайдено.\n\n", id);
-        return; 
+        return;
     }
-    //add валідація на ім'я
+
     string readerName = readLine("> Ім'я читача (латиницею)   : ", true);
     if (readerName.empty()) {
         return;
     }
 
     int day = readInt("> День повернення (ціле > 0): ");
-    if (day <= 0) { 
+    if (day <= 0) {
         printf("\n  [ ! ] Помилка: день має бути більшим за 0.\n\n");
-        return; 
+        return;
     }
 
     LoanNode* loan = findLoan(head, id, readerName);
-    if (loan == nullptr) { 
+    if (loan == nullptr) {
         printf("\n  [ ! ] Помилка: у читача %s немає цієї книги.\n\n", readerName.c_str());
         return;
     }
-    if (day < loan->issueDay) { 
+    if (day < loan->issueDay) {
         printf("\n  [ ! ] Помилка: день повернення (%d) раніше за день видачі (%d).\n\n", day, loan->issueDay);
         return;
     }
@@ -533,16 +519,14 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     printf("  +------------------------------------------+\n\n");
 }
 
-
-
 void debtorsOnDay(const BookArray& books, LoanNode*& head) {
     int day = readInt("> День перевірки (ціле > 0): ");
-    if (day <= 0) { 
+    if (day <= 0) {
         printf("\n  [ ! ] Помилка: день має бути більшим за 0.\n\n");
-        return; 
+        return;
     }
     bool any = false;
-    
+
     for (LoanNode* cur = head; cur != nullptr; cur = cur->next) {
         int overdue = calcOverdue(cur->issueDay, day);
         if (overdue > 0) {
@@ -553,8 +537,12 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
                 printf("  +--------------------+------------------------+------------+------------+\n");
             }
             any = true;
+
             int index = findBookIndexById(books, cur->bookId);
-            const char* title = (index != -1 ? books.data[index].title.c_str() : "?");
+            const char* title = "?";
+            if (index != -1) {
+                title = books.data[index].title.c_str();
+            }
 
             char overdueStr[64];
             snprintf(overdueStr, sizeof(overdueStr), "%d дн.", overdue);
@@ -574,7 +562,6 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
     }
 }
 
-//Рахує по проперті яке Саня створив
 void bestSeller(const BookArray& books) {
     int maxCount = 0;
     for (int i = 0; i < books.size; i++) {
@@ -583,9 +570,9 @@ void bestSeller(const BookArray& books) {
         }
     }
 
-    if (maxCount == 0) { 
+    if (maxCount == 0) {
         printf("  [ ! ] Видач ще не було.\n\n");
-        return; 
+        return;
     }
 
     char countInfo[128];
@@ -604,21 +591,22 @@ void bestSeller(const BookArray& books) {
 }
 
 void sortByYear(BookArray& books, bool asc = true) {
-
     if (books.size == 0) {
         cout << "Список книг порожній." << endl;
         return;
     }
 
-    for (int i = 0; i < books.size - 1; i++)
-    {
+    for (int i = 0; i < books.size - 1; i++) {
         int targetIndex = i;
-        for (int j = i + 1; j < books.size; j++)
-        {
-            bool condition = asc ? (books.data[j].year < books.data[targetIndex].year) : (books.data[j].year > books.data[targetIndex].year);
-
-            if (condition) {
-                targetIndex = j;
+        for (int j = i + 1; j < books.size; j++) {
+            if (asc) {
+                if (books.data[j].year < books.data[targetIndex].year) {
+                    targetIndex = j;
+                }
+            } else {
+                if (books.data[j].year > books.data[targetIndex].year) {
+                    targetIndex = j;
+                }
             }
         }
         if (targetIndex != i) {
@@ -626,7 +614,6 @@ void sortByYear(BookArray& books, bool asc = true) {
             books.data[i] = books.data[targetIndex];
             books.data[targetIndex] = temp;
         }
-
     }
     cout << "Книги відсортовано за роком видання." << endl;
     showAllBooks(books);
@@ -656,7 +643,6 @@ void deleteBook(BookArray& books) {
     printf("  +--------------------------------------------+\n\n");
 }
 
-
 void undoLastOperation(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     if (undoOp == nullptr) {
         cout << "Немає операцій для скасування!" << endl;
@@ -666,36 +652,31 @@ void undoLastOperation(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) 
     OpNode* op = undoOp;
     undoOp = op->next;
     int index = findBookIndexById(books, op->bookId);
+
     if (index == -1) {
         cout << "Неможливо скасувати: книгу вже видалено.\n";
-    }
-    else if (op->type == OperationType::ISSUE) {
+    } else if (op->type == OperationType::ISSUE) {
         if (removeLoan(loansHead, op->bookId, op->readerName, op->issueDay)) {
             books.data[index].availableCopies++;
             books.data[index].borrowCount--;
             cout << "Скасовано операцію " << op->type << " (книга " << op->bookId << ", читач " << op->readerName << ").\n";
-        }
-        else {
+        } else {
             cout << "Неможливо скасувати: позичку не знайдено.\n";
         }
-    }
-    else {
+    } else {
         if (books.data[index].availableCopies <= 0) {
             cout << "Неможливо скасувати: немає вільних примірників.\n";
-        }
-        else if (countReaderLoans(loansHead, op->readerName) >= 3) {
-            cout << "Неможливо скасувати: у читача " << op->readerName << " вже є 3 книги.\n";
-        }
-        else {
+        } else if (countReaderLoans(loansHead, op->readerName) >= MAX_BOOKS_PER_READER) {
+            cout << "Неможливо скасувати: у читача " << op->readerName << " вже є " << MAX_BOOKS_PER_READER << " книги.\n";
+        } else {
             addLoan(loansHead, op->bookId, op->readerName, op->issueDay);
             books.data[index].availableCopies--;
             cout << "Скасовано операцію " << op->type << " (книга " << op->bookId << ", читач " << op->readerName << ").\n";
         }
     }
+
     delete op;
 }
-
-///////////////////////////////////design (belash)
 
 void printAddBookHeader() {
     printf("\n                      .---------.\n");
@@ -809,12 +790,6 @@ void printUndoHeader() {
     printf("   [ Скасування останньої дії ]\n\n");
 }
 
-///////////////////////////////////design (belash)
-
-
-
-//AI USECASE щось типу сідера
-// Видача без вводу: оновлює книгу, список позичок і стек undo
 void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const string& reader, int day) {
     int index = findBookIndexById(books, id);
     books.data[index].availableCopies--;
@@ -824,17 +799,30 @@ void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const
 }
 
 void loadTestData(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
-    pushBook(books, Book{ 1, "Kobzar", "Shevchenko", 1840, 2, 2, 0 });
-    pushBook(books, Book{ 2, "Clean Code", "Martin", 2008, 1, 1, 0 });
+    Book b1;
+    b1.id = 1;
+    b1.title = "Kobzar";
+    b1.author = "Shevchenko";
+    b1.year = 1840;
+    b1.totalCopies = 2;
+    b1.availableCopies = 2;
+    b1.borrowCount = 0;
+    pushBook(books, b1);
+
+    Book b2;
+    b2.id = 2;
+    b2.title = "Clean Code";
+    b2.author = "Martin";
+    b2.year = 2008;
+    b2.totalCopies = 1;
+    b2.availableCopies = 1;
+    b2.borrowCount = 0;
+    pushBook(books, b2);
+
     seedIssue(books, head, undoOp, 1, "Ann", 1);
     seedIssue(books, head, undoOp, 2, "Ann", 1);
     seedIssue(books, head, undoOp, 1, "Bob", 3);
-    //cout << "Тестові дані завантажено: книги 1, 2; читачі Ann, Bob.\n";
 }
-
-
-// 6. ТЕСТОВИЙ MAIN
-
 
 int main() {
     const bool USE_TEST_DATA = true;
@@ -916,13 +904,15 @@ int main() {
             int sortChoice = readInt("> Оберіть напрямок сортування: ");
             bool sortBool = true;
 
-            if (sortChoice == 1) { sortBool = true; }
-            else if (sortChoice == 2) { sortBool = false; }
-            else {
+            if (sortChoice == 1) {
+                sortBool = true;
+            } else if (sortChoice == 2) {
+                sortBool = false;
+            } else {
                 printf("\n  [ ! ] Невірний вибір. Сортування скасовано.\n\n");
                 break;
             }
-        
+
             sortByYear(books, sortBool);
             break;
         }
@@ -939,7 +929,6 @@ int main() {
         }
     }
 
-    // Обов'язкове звільнення всієї динамічної пам'яті при виході
     freeLoans(loansHead);
     freeBookArray(books);
     freeOps(undoTop);
