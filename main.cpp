@@ -116,7 +116,7 @@ int findBookIndexById(const BookArray& arr, int id) {
     return -1;
 }
 
-// односпиской список позичок, новий вузол ставимо на початок (так швидше, O(1))
+// однозв'язний список позичок, новий вузол ставимо на початок
 struct LoanNode {
     int bookId;
     string readerName;
@@ -134,7 +134,7 @@ void addLoan(LoanNode*& head, int bookId, const string& readerName, int issueDay
     head = newNode;
 }
 
-// імена порівнюємо без урахування регістру, Ann і ann це один читач
+// імена порівнюємо без урахування регістру
 int countReaderLoans(const LoanNode* head, const string& readerName) {
     int count = 0;
     const LoanNode* current = head;
@@ -166,7 +166,6 @@ LoanNode* findLoan(LoanNode* head, int bookId, const string& reader) {
     return nullptr;
 }
 
-// issueDay теж перевіряємо, бо один читач може взяти 2 примірники однієї книги
 bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay) {
     LoanNode* prev = nullptr;
     LoanNode* cur = head;
@@ -398,8 +397,7 @@ void showAllBooks(const BookArray& books) {
     printf("  +-------+------------------------+------------------+------+---------+-------+\n");
 }
 
-// порядок перевірок важливий: спочатку книга і примірники, потім читач і ліміт, день в кінці
-// і тільки після всіх перевірок щось змінюємо
+// спочатку всі перевірки, і тільки в кінці щось змінюємо
 void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     int id = readInt("> ID книги для видачі       : ");
     int index = findBookIndexById(books, id);
@@ -450,7 +448,6 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     printf("  +------------------------------------------+\n\n");
 }
 
-// пошук по частині назви або автора, без регістру
 void findByName(const BookArray& books) {
     string query = readLine("> Назва книги або автор: ");
     if (query.empty()) {
@@ -610,7 +607,7 @@ void bestSeller(const BookArray& books) {
     }
 }
 
-// сортування вибором, масив міняється прямо на місці
+// сортування вибором
 void sortByYear(BookArray& books, bool asc = true) {
     if (books.size == 0) {
         cout << "Список книг порожній." << endl;
@@ -817,7 +814,6 @@ void printUndoHeader() {
 }
 
 // видача без перевірок, тільки для тестових даних
-// (теж йде в стек undo, тому на демо можна одразу скасувати)
 void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const string& reader, int day) {
     int index = findBookIndexById(books, id);
     books.data[index].availableCopies--;
@@ -826,7 +822,7 @@ void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const
     pushOp(undoOp, OperationType::ISSUE, id, reader, day, day);
 }
 
-// Ann взяла 2 книги в день 1 -> після дня 15 вже боржник, зручно показувати пункт 6
+// тестові дані: 2 книги і 3 позички
 void loadTestData(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     Book b1;
     b1.id = 1;
@@ -959,7 +955,6 @@ int main() {
         }
     }
 
-    // чистимо всю динамічну пам'ять перед виходом
     freeLoans(loansHead);
     freeBookArray(books);
     freeOps(undoTop);
