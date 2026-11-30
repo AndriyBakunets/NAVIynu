@@ -5,6 +5,7 @@
 #include <cstdio>
 using namespace std;
 
+// правила бібліотеки, міняти тут
 const int LOAN_DAYS = 14;
 const int FINE_PER_DAY = 2;
 const int MAX_BOOKS_PER_READER = 3;
@@ -37,6 +38,7 @@ ostream& operator<<(ostream& os, const Book& book) {
     char copies[64];
     snprintf(copies, sizeof(copies), "%d/%d", book.availableCopies, book.totalCopies);
 
+    // %-22.22s ще й обрізає довгі назви, інакше таблиця їде
     char line[256];
     snprintf(line, sizeof(line), "  | #%-4d | %-22.22s | %-16.16s | %-4d | %-7s | %-5d |",
              book.id,
@@ -58,6 +60,8 @@ string toLower(string str) {
     return str;
 }
 
+// свій динамічний масив замість vector
+// коли місця нема - capacity x2 і копіюємо все в новий
 struct BookArray {
     Book* data;
     int size;
@@ -95,6 +99,7 @@ void pushBook(BookArray& arr, const Book& book) {
     arr.size++;
 }
 
+// просто зсуваємо все що справа на одну позицію вліво
 void removeBookAt(BookArray& arr, int index) {
     arr.size--;
     for (int i = index; i < arr.size; i++) {
@@ -111,6 +116,7 @@ int findBookIndexById(const BookArray& arr, int id) {
     return -1;
 }
 
+// однозв'язний список позичок, новий вузол ставимо на початок
 struct LoanNode {
     int bookId;
     string readerName;
@@ -128,6 +134,7 @@ void addLoan(LoanNode*& head, int bookId, const string& readerName, int issueDay
     head = newNode;
 }
 
+// імена порівнюємо без урахування регістру
 int countReaderLoans(const LoanNode* head, const string& readerName) {
     int count = 0;
     const LoanNode* current = head;
@@ -178,6 +185,7 @@ bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay)
     return false;
 }
 
+// перевіряємо що після числа одразу кінець рядка, щоб "12abc" не пройшло
 int readInt(const string& prompt) {
     int value = 0;
     while (true) {
@@ -213,6 +221,7 @@ string trimSpaces(const string& s) {
     return s.substr(start, end - start + 1);
 }
 
+// тільки латиниця бо кирилиця в utf-8 це по 2 байти і printf ламає вирівнювання таблиць
 bool isLatinText(const string& s) {
     for (size_t i = 0; i < s.length(); i++) {
         if (s[i] < 32 || s[i] > 126) {
@@ -260,6 +269,7 @@ string readLine(const string& prompt, bool nameOnly = false) {
     }
 }
 
+// прострочка рахуеться після issueDay + LOAN_DAYS, в останній день ще без штрафу
 int calcOverdue(int issueDay, int currentDay) {
     int overdue = currentDay - (issueDay + LOAN_DAYS);
     if (overdue < 0) {
@@ -280,6 +290,8 @@ int totalFine(const LoanNode* node, int day) {
     return calcFine(node->issueDay, day) + totalFine(node->next, day);
 }
 
+// стек для undo, остання операція завжди зверху
+// зберігаємо issueDay щоб при скасуванні повернення відновити позичку з тією ж датою
 struct OpNode {
     OperationType type;
     int bookId;
@@ -385,6 +397,7 @@ void showAllBooks(const BookArray& books) {
     printf("  +-------+------------------------+------------------+------+---------+-------+\n");
 }
 
+// спочатку всі перевірки, і тільки в кінці щось змінюємо
 void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     int id = readInt("> ID книги для видачі       : ");
     int index = findBookIndexById(books, id);
@@ -495,6 +508,8 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
         return;
     }
 
+    // копіюємо дані до removeLoan, після нього loan вже видалений (dangling pointer)
+    // і імя беремо з позички, щоб у стеку було з тим регістром що при видачі
     int issueDay = loan->issueDay;
     string realName = loan->readerName;
     int overdue = calcOverdue(issueDay, day);
@@ -530,6 +545,7 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
     for (LoanNode* cur = head; cur != nullptr; cur = cur->next) {
         int overdue = calcOverdue(cur->issueDay, day);
         if (overdue > 0) {
+            // шапку таблиці друкуємо тільки коли знайшли першого боржника
             if (!any) {
                 printf("\n  +--------------------+------------------------+------------+------------+\n");
                 printf("  | %-23s | %-27s | %-18s | %-15s |\n",
@@ -562,6 +578,7 @@ void debtorsOnDay(const BookArray& books, LoanNode*& head) {
     }
 }
 
+// лідерів може бути кілька з однаковою кількістю видач, тому друкуємо всіх а не першу
 void bestSeller(const BookArray& books) {
     int maxCount = 0;
     for (int i = 0; i < books.size; i++) {
@@ -590,6 +607,7 @@ void bestSeller(const BookArray& books) {
     }
 }
 
+// сортування вибором
 void sortByYear(BookArray& books, bool asc = true) {
     if (books.size == 0) {
         cout << "Список книг порожній." << endl;
@@ -626,6 +644,7 @@ void deleteBook(BookArray& books) {
         printf("\n[ ! ] Помилка: книгу з ID #%d не знайдено!\n\n", id);
         return;
     }
+    // якщо є хоч один примірник на руках - не даємо видалити, інакше позички повиснуть без книги
     if (books.data[index].availableCopies != books.data[index].totalCopies) {
         printf("\n  [ ! ] Відмова: книга \"%s\" зараз на руках (%d/%d вільних).\n\n",
                books.data[index].title.c_str(),
@@ -643,6 +662,10 @@ void deleteBook(BookArray& books) {
     printf("  +--------------------------------------------+\n\n");
 }
 
+// undo = дістаємо верх стеку і робимо протилежну дію
+// скасувати можна не завжди, стан міг змінитись (книгу видалили, ліміт читача і тд)
+// тому перед відкатом все перевіряємо
+// операція зі стеку знімається в будь-якому разі, навіть якщо відкат не вдався
 void undoLastOperation(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
     if (undoOp == nullptr) {
         cout << "Немає операцій для скасування!" << endl;
@@ -790,6 +813,7 @@ void printUndoHeader() {
     printf("   [ Скасування останньої дії ]\n\n");
 }
 
+// видача без перевірок, тільки для тестових даних
 void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const string& reader, int day) {
     int index = findBookIndexById(books, id);
     books.data[index].availableCopies--;
@@ -798,6 +822,7 @@ void seedIssue(BookArray& books, LoanNode*& head, OpNode*& undoOp, int id, const
     pushOp(undoOp, OperationType::ISSUE, id, reader, day, day);
 }
 
+// тестові дані: 2 книги і 3 позички
 void loadTestData(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     Book b1;
     b1.id = 1;
@@ -825,6 +850,7 @@ void loadTestData(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
 }
 
 int main() {
+    // false = стартуємо з порожньою бібліотекою
     const bool USE_TEST_DATA = true;
 
     BookArray books;
