@@ -1,7 +1,7 @@
 CXX      := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -g
 TARGET   := dorm_library
-SRC      := main.cpp
+SRC      := src/main.cpp
 
 .PHONY: all run clean
 
