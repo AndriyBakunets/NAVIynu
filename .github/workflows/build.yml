@@ -1,0 +1,19 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile (C++17)
+        run: make
+
+      - name: Smoke test (запуск і вихід через пункт 0)
+        run: echo "0" | timeout 10 ./dorm_library
