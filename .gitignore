@@ -1,0 +1,43 @@
+# Скомпільовані файли
+*.o
+*.obj
+*.exe
+*.out
+*.app
+dorm_library
+a.out
+
+# Бібліотеки
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+
+# Налагодження
+*.pdb
+*.ilk
+*.dSYM/
+
+# Білд-папки
+build/
+bin/
+out/
+cmake-build-*/
+
+# IDE та редактори
+.vscode/
+.idea/
+*.user
+*.suo
+.vs/
+*.code-workspace
+
+# Системні файли
+.DS_Store
+Thumbs.db
+
+# Тимчасові файли
+*.log
+*.tmp
+*~
