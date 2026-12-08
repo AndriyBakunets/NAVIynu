@@ -719,115 +719,127 @@ void undoLastOperation(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) 
 }
 
 void printAddBookHeader() {
-    printf("\n                      .---------.\n");
-    printf("                     /         /|      _\n");
-    printf("                    +---------+ |    _| |_\n");
-    printf("                    |  ~~~~~  | |   |_   _|\n");
-    printf("                    |  ~~~~~  | |     |_|\n");
-    printf("                    |         |/\n");
-    printf("                    +---------+\n");
-    printf("                 [ Додавання книги ]\n\n");
+    printf("\n");
+    printf("               %s*%s        .---------.      %s.   *%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("          %s.%s            /         /|      %s_%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                      +---------+ |    %s_| |_%s   %s*%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("               %s+%s      |  ~~~~~  | |   %s|_   _|%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("          %s*%s           |  ~~~~~  | |     %s|_|%s  %s.%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                      |         |/\n");
+    printf("             =========+=========+=========\n");
+    printf("                 ===[ Додавання книги ]===\n\n");
 }
 
-void printAllBooksHeader() {
+void printAllBooksHeader(int count) {
+    char badge[64];
+    snprintf(badge, sizeof(badge), "%d книг(и)", count);
+
     printf("\n\n");
-    printf("                               _____   _____   _____   \n");
-    printf("                              /    /| /    /| /    /|   \n");
-    printf("                             +----+ |+----+ |+----+ |    \n");
-    printf("                             | ~~ | || ~~ | || ~~ | |   \n");
-    printf("                             | C+ | || AI | || DB | |   \n");
-    printf("                             |    | ||    | ||    | |  \n");
-    printf("                             |____|/ |____|/ |____|/  \n");
+    printf("                               _____   _____   _____      .-----------.\n");
+    printf("                              /    /| /    /| /    /|    /  %sУ ФОНДІ:%s |\n", CLR_YELLOW, CLR_RESET);
+    printf("                             +----+ |+----+ |+----+ |   |  %s%-10s%s |\n", CLR_CYAN, badge, CLR_RESET);
+    printf("                             | ~~ | || ~~ | || ~~ | |    \\___________|\n");
+    printf("                             | C+ | || AI | || DB | |\n");
+    printf("                             |    | ||    | ||    | |\n");
+    printf("                             |____|/ |____|/ |____|/\n");
     printf("                         ==============================\n");
-    printf("                        [  Каталог / Всі книги у фонді  ]\n\n");
+    printf("                      ===[ Каталог / Всі книги у фонді ]===\n\n");
 }
 
 void printSearchBookHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     .---.\n");
-    printf("     +---------+ |    /     \\\n");
-    printf("     |  ~~~~~  | |   |   ?   |\n");
-    printf("     |  ~~~~~  | |    \\     /\n");
-    printf("     |         |/      '---'\\\n");
-    printf("     +---------+             \\\n");
-    printf("     [ Пошук книги у фонді ]\n\n");
+    printf("\n\n");
+    printf("                     .---------.\n");
+    printf("         .-----.    /         /|     %s.---.%s\n", CLR_CYAN, CLR_RESET);
+    printf("        | [A-M] |  +---------+ |    %s/     \\%s\n", CLR_CYAN, CLR_RESET);
+    printf("        |-------|  |  ~~~~~  | |   %s|   %s?%s   |%s\n", CLR_CYAN, CLR_YELLOW, CLR_CYAN, CLR_RESET);
+    printf("        | [N-Z] |  |  ~~~~~  | |    %s\\     /%s\n", CLR_CYAN, CLR_RESET);
+    printf("        '-------'  |         |/      %s'---'\\%s\n", CLR_CYAN, CLR_RESET);
+    printf("       ============+=========+=============%s \\ %s======\n", CLR_CYAN, CLR_RESET);
+    printf("                ===[ Пошук книги у фонді ]===\n\n");
 }
 
 void printIssueBookHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|      __\n");
-    printf("     +---------+ |    __\\ \\\n");
-    printf("     |  ~~~~~  | |   |___  \\\n");
-    printf("     |  ~~~~~  | |      /  /\n");
-    printf("     |         |/      /_ /\n");
-    printf("     +---------+\n");
-    printf("    [ Видача книги читачу ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.____\n");
+    printf("               %s*%s     /         /|    |   %s-->%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("                    +---------+ |%sOUT %s|  %s-->%s\n", CLR_YELLOW, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("            %s.%s       |  ~~~~~  | |____|\n", CLR_CYAN, CLR_RESET);
+    printf("                    |  ~~~~~  | |      %s*%s\n", CLR_CYAN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("             =======+=========+==========\n");
+    printf("                 ===[ Видача книги читачу ]===\n\n");
 }
 
 void printReturnBookHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|       __\n");
-    printf("     +---------+ |      / /__\n");
-    printf("     |  ~~~~~  | |     /  ___|\n");
-    printf("     |  ~~~~~  | |     \\_ \\\n");
-    printf("     |         |/        \\_\\\n");
-    printf("     +---------+\n");
-    printf("   [ Повернення книги у фонд ]\n\n");
+    printf("\n\n");
+    printf("               %s*%s      .---------.          %s/%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                     /         /|         %s/%s\n", CLR_GREEN, CLR_RESET);
+    printf("            %s.%s       +---------+ |   %s\\    /%s   %s*%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                    |  ~~~~~  | |    %s\\  /%s\n", CLR_GREEN, CLR_RESET);
+    printf("                    |  ~~~~~  | |     %s\\/%s     %s.%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("             =======+=========+=============\n");
+    printf("              ===[ Повернення книги у фонд ]===\n\n");
 }
 
 void printDebtorsHeader() {
-    printf("\n\n\n                    .---------.\n");
-    printf("                   /         /|      _ \n");
-    printf("                  +---------+ |     | |\n");
-    printf("                  |  ~~~~~  | |     | |\n");
-    printf("                  |  ~~~~~  | |     |_|\n");
-    printf("                  |         |/      (_)\n");
-    printf("                  +---------+\n");
-    printf("                  [ Перевірка боржників ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("          %s.-----.%s    /         /|      %s_%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("           %s\\:::/%s    +---------+ |     %s| |%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("            %s) (%s     |  ~~~~~  | |     %s| |%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("           %s/ . \\%s    |  ~~~~~  | |     %s|_|%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s'-----'%s   |         |/      %s(_)%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("         ===========+=========+=============\n");
+    printf("                ===[ Перевірка боржників ]===\n\n");
 }
 
 void printBestSellerHeader() {
-    printf("\n\n\n                 .---------.\n");
-    printf("                /         /|      /\\\n");
-    printf("               +---------+ |   __/  \\__\n");
-    printf("               |  ~~~~~  | |   \\  **  /\n");
-    printf("               |  ~~~~~  | |    /_  _\\\n");
-    printf("               |         |/       \\/\n");
-    printf("               +---------+\n");
-    printf("              [ Найпопулярніша книга ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.      %s/\\%s\n", CLR_YELLOW, CLR_RESET);
+    printf("          %s.  .  .%s    /         /|   %s__/  \\__%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s|\\/|\\/|%s   +---------+ |   %s\\  **  /%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s|_____|%s   |  ~~~~~  | |    %s/_  _\\%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("                    |  ~~~~~  | |      %s\\/%s\n", CLR_YELLOW, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+==============\n");
+    printf("               ===[ Найпопулярніша книга ]===\n\n");
 }
 
 void printSortBooksHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     /\\  |\n");
-    printf("     +---------+ |    /  \\ |\n");
-    printf("     |  ~~~~~  | |     ||  |\n");
-    printf("     |  ~~~~~  | |     || \\ /\n");
-    printf("     |         |/      ||  V\n");
-    printf("     +---------+\n");
-    printf("   [ Сортування за роком ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.     %s/\\  |%s\n", CLR_CYAN, CLR_RESET);
+    printf("           %s^%s         /         /|    %s/  \\ |%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("          %s/|\\%s       +---------+ |     %s||  |%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("           %s|%s        |  ~~~~~  | |     %s|| \\ /%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("           %s|%s        |  ~~~~~  | |     %s||  V%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+=============\n");
+    printf("                ===[ Сортування за роком ]===\n\n");
 }
 
 void printDeleteBookHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|    \\ \\ / /\n");
-    printf("     +---------+ |     \\ V /\n");
-    printf("     |  ~~~~~  | |     / . \\\n");
-    printf("     |  ~~~~~  | |    /_/ \\_\\\n");
-    printf("     |         |/\n");
-    printf("     +---------+\n");
-    printf("     [ Видалення книги ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("          %s.-----.%s    /         /|    %s\\ \\ / /%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s| x x |%s   +---------+ |     %s\\ V /%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s| | | |%s   |  ~~~~~  | |     %s/ . \\%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s'-----'%s   |  ~~~~~  | |    %s/_/ \\_\\%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+=============\n");
+    printf("                 ===[ Видалення книги ]===\n\n");
 }
 
 void printUndoHeader() {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     .----.\n");
-    printf("     +---------+ |    /  _   \\\n");
-    printf("     |  ~~~~~  | |   <==| |   |\n");
-    printf("     |  ~~~~~  | |        |__/\n");
-    printf("     |         |/\n");
-    printf("     +---------+\n");
-    printf("   [ Скасування останньої дії ]\n\n");
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("                    /         /|     %s.----.%s\n", CLR_YELLOW, CLR_RESET);
+    printf("           %s<---%s    +---------+ |    %s/  _   \\%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s<---%s     |  ~~~~~  | |   %s<==| |   |%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("                   |  ~~~~~  | |        %s|__/%s\n", CLR_YELLOW, CLR_RESET);
+    printf("                   |         |/\n");
+    printf("         ==========+=========+==============\n");
+    printf("              ===[ Скасування останньої дії ]===\n\n");
 }
 
 void printSplashScreen() {
@@ -864,23 +876,27 @@ void printMainMenu() {
     printf("\n");
     printf("%s      ________________________   ________________________%s\n", CLR_GRAY, CLR_RESET);
     printf("%s  .-/|                        \\ /                        |\\-.%s\n", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||  %s%-29s%s |  %s%-31s%s ||||%s\n",
-           CLR_GRAY, CLR_YELLOW, "[ КАТАЛОГ ]", CLR_GRAY, CLR_YELLOW, "[ АБОНЕМЕНТ ]", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||%s  %-33s %s|%s  %-33s %s||||%s\n",
-           CLR_GRAY, CLR_RESET, "1. Додати книгу", CLR_GRAY, CLR_RESET, "4. Видати книгу", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||%s  %-30s %s|%s  %-35s %s||||%s\n",
-           CLR_GRAY, CLR_RESET, "2. Всі книги", CLR_GRAY, CLR_RESET, "5. Прийняти книгу", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||%s  %-33s %s|%s  %-37s %s||||%s\n",
-           CLR_GRAY, CLR_RESET, "3. Знайти книгу", CLR_GRAY, CLR_RESET, "6. Боржники на день", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||                        |                        ||||%s\n", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||  %s%-31s%s |  %s%-32s%s ||||%s\n",
-           CLR_GRAY, CLR_YELLOW, "[ КЕРУВАННЯ ]", CLR_GRAY, CLR_YELLOW, "[ РЕЙТИНГ / ДІЇ ]", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||%s  %-39s %s|%s  %-31s %s||||%s\n",
-           CLR_GRAY, CLR_RESET, "8. Сортувати за роком", CLR_GRAY, CLR_RESET, "7. Бестселер", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||  %s%-35s%s |%s  %-34s %s||||%s\n",
-           CLR_GRAY, CLR_RED, "9. Видалити книгу", CLR_GRAY, CLR_RESET, "10. Скасувати дію", CLR_GRAY, CLR_RESET);
-    printf("%s  ||||                        |  %s%-27s%s ||||%s\n",
-           CLR_GRAY, CLR_RED, "0. Вихід", CLR_GRAY, CLR_RESET);
+    printf("%s  ||||  %s%-29s%s |  %s%-31s%s ||||%s       /\\_/\\ %s\n",
+           CLR_GRAY, CLR_YELLOW, "[ КАТАЛОГ ]", CLR_GRAY, CLR_YELLOW, "[ АБОНЕМЕНТ ]", CLR_GRAY, CLR_RESET, CLR_RESET);
+    printf("%s  ||||%s  %-33s %s|%s  %-33s %s||||%s      ( %so%s.%so%s )%s\n",
+           CLR_GRAY, CLR_RESET, "1. Додати книгу", CLR_GRAY, CLR_RESET, "4. Видати книгу", CLR_GRAY,
+           CLR_RESET, CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET, CLR_RESET);
+    printf("%s  ||||%s  %-30s %s|%s  %-35s %s||||%s       > %s^%s <%s\n",
+           CLR_GRAY, CLR_RESET, "2. Всі книги", CLR_GRAY, CLR_RESET, "5. Прийняти книгу", CLR_GRAY,
+           CLR_RESET, CLR_RED, CLR_RESET, CLR_RESET);
+    printf("%s  ||||%s  %-33s %s|%s  %-36s %s||||%s      /|   |\\%s\n",
+           CLR_GRAY, CLR_RESET, "3. Знайти книгу", CLR_GRAY, CLR_RESET, "6. Боржники на день", CLR_GRAY, CLR_RESET, CLR_RESET);
+    printf("%s  ||||                        |                         ||||%s     (_|   |_)%s\n",
+           CLR_GRAY, CLR_RESET, CLR_RESET);
+    printf("%s  ||||  %s%-31s%s |  %s%-32s%s ||||%s    .=========.%s\n",
+           CLR_GRAY, CLR_YELLOW, "[ КЕРУВАННЯ ]", CLR_GRAY, CLR_YELLOW, "[ РЕЙТИНГ / ДІЇ ]", CLR_GRAY, CLR_GRAY, CLR_RESET);
+    printf("%s  ||||%s  %-39s %s|%s  %-31s %s||||%s   /_________/|%s\n",
+           CLR_GRAY, CLR_RESET, "8. Сортувати за роком", CLR_GRAY, CLR_RESET, "7. Бестселер", CLR_GRAY, CLR_GRAY, CLR_RESET);
+    printf("%s  ||||  %s%-35s%s |%s  %-34s %s||||%s   |   %sC++%s   ||%s\n",
+           CLR_GRAY, CLR_RED, "9. Видалити книгу", CLR_GRAY, CLR_RESET, "10. Скасувати дію", CLR_GRAY,
+           CLR_GRAY, CLR_CYAN, CLR_GRAY, CLR_RESET);
+    printf("%s  ||||                        |  %s%-27s%s ||||%s   |_________||%s\n",
+           CLR_GRAY, CLR_RED, "0. Вихід", CLR_GRAY, CLR_GRAY, CLR_RESET);
     printf("%s  ||||________________________V________________________||||%s\n", CLR_GRAY, CLR_RESET);
     printf("%s  ||/========================/ \\========================\\||%s\n", CLR_GRAY, CLR_RESET);
     printf("%s  '-------------------------~___~-------------------------'%s\n", CLR_GRAY, CLR_RESET);
@@ -955,7 +971,7 @@ int main() {
             addBook(books);
             break;
         case 2:
-            printAllBooksHeader();
+            printAllBooksHeader(books.size);
             showAllBooks(books);
             break;
         case 3:
