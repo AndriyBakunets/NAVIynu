@@ -21,10 +21,12 @@ const int LOAN_DAYS = 14;
 const int FINE_PER_DAY = 2;
 const int MAX_BOOKS_PER_READER = 3;
 const int MAX_ID = 9999;
-const int MAX_YEAR = 2100;
+const int MIN_YEAR = 1450;
+const int MAX_YEAR = 2026;
 const int MAX_COPIES = 999;
 const int MAX_DAY = 100000;
-const size_t MAX_TEXT_LEN = 28;
+const size_t MAX_TITLE_LEN = 22;
+const size_t MAX_AUTHOR_LEN = 16;
 const size_t MAX_NAME_LEN = 18;
 const size_t MAX_PREVIEW_LEN = 200;
 
@@ -134,6 +136,17 @@ int findBookIndexById(const BookArray& arr, int id) {
     return -1;
 }
 
+int findDuplicateBook(const BookArray& arr, const string& title, const string& author) {
+    string lowTitle = toLower(title);
+    string lowAuthor = toLower(author);
+    for (int i = 0; i < arr.size; i++) {
+        if (toLower(arr.data[i].title) == lowTitle && toLower(arr.data[i].author) == lowAuthor) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 
 
 // однозв'язний список позичок
@@ -207,45 +220,94 @@ bool removeLoan(LoanNode*& head, int bookId, const string& reader, int issueDay)
 
 
 
-int readInt(const string& prompt) {
-    int value = 0;
+string normalizeSpaces(const string& s) {
+    string result;
+    bool prevSpace = true;
+
+    for (size_t i = 0; i < s.length(); i++) {
+        char ch = s[i];
+        if (ch == ' ' || ch == '\t' || ch == '\r') {
+            if (!prevSpace) {
+                result += ' ';
+                prevSpace = true;
+            }
+        } else {
+            result += ch;
+            prevSpace = false;
+        }
+    }
+
+    if (!result.empty() && result[result.length() - 1] == ' ') {
+        result.pop_back();
+    }
+    return result;
+}
+
+bool parseInt(const string& s, int& out) {
+    if (s.empty()) {
+        return false;
+    }
+
+    size_t i = 0;
+    bool negative = false;
+    if (s[0] == '-' || s[0] == '+') {
+        negative = (s[0] == '-');
+        i = 1;
+    }
+    if (i == s.length()) {
+        return false;
+    }
+
+    long long acc = 0;
+    long long minLimit = numeric_limits<int>::min();
+    long long maxLimit = numeric_limits<int>::max();
+
+    for (; i < s.length(); i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (!isdigit(c)) {
+            return false;
+        }
+        acc = acc * 10 + (c - '0');
+        if (!negative && acc > maxLimit) {
+            return false;
+        }
+        if (negative && -acc < minLimit) {
+            return false;
+        }
+    }
+
+    if (negative) {
+        out = (int)(-acc);
+    } else {
+        out = (int)acc;
+    }
+    return true;
+}
+
+bool readInt(const string& prompt, int minVal, int maxVal, int& out) {
+    string line;
     while (true) {
         cout << prompt;
-        if (cin >> value && cin.peek() == '\n') {
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            return value;
-        }
-        if (cin.eof()) {
+        if (!getline(cin, line)) {
             cout << CLR_RED << "\nВвід завершено.\n" << CLR_RESET;
-            return 0;
+            return false;
         }
-        cout << CLR_RED << "[ Помилка вводу. Будь ласка, введіть ціле число. ]\n" << CLR_RESET;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        string trimmed = normalizeSpaces(line);
+        int value = 0;
+        if (!parseInt(trimmed, value)) {
+            cout << CLR_RED << "[ Помилка вводу. Будь ласка, введіть ціле число. ]\n" << CLR_RESET;
+            continue;
+        }
+        if (value < minVal || value > maxVal) {
+            cout << CLR_RED << "[ Помилка: число має бути від " << minVal << " до " << maxVal << ". ]\n" << CLR_RESET;
+            continue;
+        }
+
+        out = value;
+        return true;
     }
 }
-
-
-
-string trimSpaces(const string& s) {
-    size_t start = 0;
-    while (start < s.length() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r')) {
-        start++;
-    }
-    if (start == s.length()) {
-        return "";
-    }
-
-    size_t end = s.length() - 1;
-    while (end > start && (s[end] == ' ' || s[end] == '\t' || s[end] == '\r')) {
-        end--;
-    }
-
-    return s.substr(start, end - start + 1);
-}
-
-
-
 
 bool isLatinText(const string& s) {
     for (size_t i = 0; i < s.length(); i++) {
@@ -257,21 +319,35 @@ bool isLatinText(const string& s) {
 }
 
 bool isValidName(const string& s) {
+    if (s.empty()) {
+        return false;
+    }
+    unsigned char first = (unsigned char)s[0];
+    unsigned char last = (unsigned char)s[s.length() - 1];
+    if (!isalpha(first) || !isalpha(last)) {
+        return false;
+    }
+    for (size_t i = 0; i < s.length(); i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (!isalpha(c) && c != ' ' && c != '-' && c != '\'') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isValidTitle(const string& s) {
     bool hasLetter = false;
     for (size_t i = 0; i < s.length(); i++) {
         unsigned char c = (unsigned char)s[i];
         if (isalpha(c)) {
             hasLetter = true;
-        } else if (c != ' ' && c != '-' && c != '\'') {
-            return false;
         }
     }
     return hasLetter;
 }
 
-
-
-string readLine(const string& prompt, bool nameOnly = false, size_t maxLen = MAX_TEXT_LEN) {
+string readLine(const string& prompt, bool nameOnly = false, size_t maxLen = MAX_TITLE_LEN, bool requireLetter = false) {
     string line;
     while (true) {
         cout << prompt;
@@ -279,7 +355,7 @@ string readLine(const string& prompt, bool nameOnly = false, size_t maxLen = MAX
             return "";
         }
 
-        line = trimSpaces(line);
+        line = normalizeSpaces(line);
         if (line.empty()) {
             cout << CLR_RED << "[ Поле не може бути порожнім. ]\n" << CLR_RESET;
             continue;
@@ -293,7 +369,11 @@ string readLine(const string& prompt, bool nameOnly = false, size_t maxLen = MAX
             continue;
         }
         if (nameOnly && !isValidName(line)) {
-            cout << CLR_RED << "[ Ім'я: лише літери, пробіл, '-' та апостроф. ]\n" << CLR_RESET;
+            cout << CLR_RED << "[ Ім'я: починається і закінчується літерою; лише літери, пробіл, '-' та апостроф. ]\n" << CLR_RESET;
+            continue;
+        }
+        if (requireLetter && !isValidTitle(line)) {
+            cout << CLR_RED << "[ Текст має містити хоча б одну латинську літеру. ]\n" << CLR_RESET;
             continue;
         }
         return line;
@@ -352,6 +432,26 @@ void freeOps(OpNode*& top) {
     }
 }
 
+void purgeOpsForBook(OpNode*& top, int bookId) {
+    OpNode* prev = nullptr;
+    OpNode* cur = top;
+    while (cur != nullptr) {
+        if (cur->bookId == bookId) {
+            OpNode* toDelete = cur;
+            cur = cur->next;
+            if (prev != nullptr) {
+                prev->next = cur;
+            } else {
+                top = cur;
+            }
+            delete toDelete;
+        } else {
+            prev = cur;
+            cur = cur->next;
+        }
+    }
+}
+
 void printBookCard(const Book& book) {
     char info[128];
     snprintf(info, sizeof(info), "%d/%d прим. (видач: %d)", book.availableCopies, book.totalCopies, book.borrowCount);
@@ -369,9 +469,8 @@ void printBookCard(const Book& book) {
 // 1
 
 void addBook(BookArray& books) {
-    int id = readInt("> Введіть ID книги (1..9999): ");
-    if (id < 1 || id > MAX_ID) {
-        printError("Помилка: ID має бути в межах від 1 до 9999.");
+    int id = 0;
+    if (!readInt("> Введіть ID книги (1..9999): ", 1, MAX_ID, id)) {
         return;
     }
     if (findBookIndexById(books, id) != -1) {
@@ -379,42 +478,40 @@ void addBook(BookArray& books) {
         return;
     }
 
-    string title = readLine("> Введіть назву книги (латиницею, до 28 симв.): ", false, MAX_TEXT_LEN);
+    string title = readLine("> Введіть назву книги (латиницею, до 22 симв.): ", false, MAX_TITLE_LEN, true);
     if (title.empty()) {
         return;
     }
-    string author = readLine("> Введіть автора (латиницею, до 28 симв.): ", true, MAX_TEXT_LEN);
+    string author = readLine("> Введіть автора (латиницею, до 16 симв.): ", true, MAX_AUTHOR_LEN);
     if (author.empty()) {
         return;
     }
-    int year = readInt("> Введіть рік видання (1..2100): ");
-    if (year < 1 || year > MAX_YEAR) {
-        cout << CLR_RED << "[ Помилка: рік має бути від 1 до 2100. ]\n" << CLR_RESET;
+
+    int dupIndex = findDuplicateBook(books, title, author);
+    if (dupIndex != -1) {
+        cout << CLR_RED << "[ Помилка: така книга вже існує в каталозі (ID #" << books.data[dupIndex].id << "). ]\n" << CLR_RESET;
         return;
     }
 
-    int totalCopies = readInt("> Введіть кількість примірників (1..999): ");
-    if (totalCopies < 1 || totalCopies > MAX_COPIES) {
-        cout << CLR_RED << "[ Помилка: кількість примірників має бути від 1 до 999. ]\n" << CLR_RESET;
+    int year = 0;
+    if (!readInt("> Введіть рік видання (1450..2026): ", MIN_YEAR, MAX_YEAR, year)) {
+        return;
+    }
+
+    int totalCopies = 0;
+    if (!readInt("> Введіть кількість примірників (1..999): ", 1, MAX_COPIES, totalCopies)) {
         return;
     }
 
     string preview = "";
-    while (true) {
-        int addPreviewChoice = readInt("> Додати перші рядки книги? (1 - Так, 2 - Ні): ");
-        if (cin.eof()) {
+    int addPreviewChoice = 0;
+    if (!readInt("> Додати перші рядки книги? (1 - Так, 2 - Ні): ", 1, 2, addPreviewChoice)) {
+        return;
+    }
+    if (addPreviewChoice == 1) {
+        preview = readLine("> Введіть перші рядки (латиницею, до 200 симв.): ", false, MAX_PREVIEW_LEN, true);
+        if (preview.empty()) {
             return;
-        }
-        if (addPreviewChoice == 1) {
-            preview = readLine("> Введіть перші рядки (латиницею, до 200 симв.): ", false, MAX_PREVIEW_LEN);
-            if (preview.empty()) {
-                return;
-            }
-            break;
-        } else if (addPreviewChoice == 2) {
-            break;
-        } else {
-            cout << CLR_RED << "[ Помилка: введіть 1 (Так) або 2 (Ні). ]\n" << CLR_RESET;
         }
     }
 
@@ -456,9 +553,8 @@ void showAllBooks(const BookArray& books) {
 
 // 4
 void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
-    int id = readInt("> ID книги для видачі       : ");
-    if (id < 1 || id > MAX_ID) {
-        printf("\n  %s[ ! ] Помилка: ID має бути від 1 до %d.%s\n\n", CLR_RED, MAX_ID, CLR_RESET);
+    int id = 0;
+    if (!readInt("> ID книги для видачі (1..9999) : ", 1, MAX_ID, id)) {
         return;
     }
     int index = findBookIndexById(books, id);
@@ -473,8 +569,13 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
         return;
     }
 
-    string readerName = readLine("> Ім'я читача (латиницею)   : ", true, MAX_NAME_LEN);
+    string readerName = readLine("> Ім'я читача (латиницею)       : ", true, MAX_NAME_LEN);
     if (readerName.empty()) {
+        return;
+    }
+    if (findLoan(loansHead, id, readerName) != nullptr) {
+        printf("\n  %s[ ! ] Відмова: у читача %s вже є примірник книги \"%s\".%s\n\n",
+               CLR_RED, readerName.c_str(), books.data[index].title.c_str(), CLR_RESET);
         return;
     }
     if (countReaderLoans(loansHead, readerName) >= MAX_BOOKS_PER_READER) {
@@ -483,9 +584,8 @@ void issueBook(BookArray& books, LoanNode*& loansHead, OpNode*& undoOp) {
         return;
     }
 
-    int day = readInt("> День видачі (1..100000)   : ");
-    if (day < 1 || day > MAX_DAY) {
-        printf("\n  %s[ ! ] Помилка: день має бути від 1 до %d.%s\n\n", CLR_RED, MAX_DAY, CLR_RESET);
+    int day = 0;
+    if (!readInt("> День видачі (1..100000)       : ", 1, MAX_DAY, day)) {
         return;
     }
 
@@ -545,9 +645,8 @@ void findByName(const BookArray& books) {
 
 // 5
 void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
-    int id = readInt("> ID книги для повернення   : ");
-    if (id < 1 || id > MAX_ID) {
-        printf("\n  %s[ ! ] Помилка: ID має бути від 1 до %d.%s\n\n", CLR_RED, MAX_ID, CLR_RESET);
+    int id = 0;
+    if (!readInt("> ID книги для повернення (1..9999): ", 1, MAX_ID, id)) {
         return;
     }
     int index = findBookIndexById(books, id);
@@ -556,14 +655,8 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
         return;
     }
 
-    string readerName = readLine("> Ім'я читача (латиницею)   : ", true, MAX_NAME_LEN);
+    string readerName = readLine("> Ім'я читача (латиницею)          : ", true, MAX_NAME_LEN);
     if (readerName.empty()) {
-        return;
-    }
-
-    int day = readInt("> День повернення (1..100000): ");
-    if (day < 1 || day > MAX_DAY) {
-        printf("\n  %s[ ! ] Помилка: день має бути від 1 до %d.%s\n\n", CLR_RED, MAX_DAY, CLR_RESET);
         return;
     }
 
@@ -571,6 +664,11 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
     if (loan == nullptr) {
         printf("\n  %s[ ! ] Помилка: у читача %s немає цієї книги.%s\n\n",
                CLR_RED, readerName.c_str(), CLR_RESET);
+        return;
+    }
+
+    int day = 0;
+    if (!readInt("> День повернення (1..100000)      : ", 1, MAX_DAY, day)) {
         return;
     }
     if (day < loan->issueDay) {
@@ -608,9 +706,8 @@ void recieveBook(BookArray& books, LoanNode*& head, OpNode*& undoOp) {
 
 // 6
 void debtorsOnDay(const BookArray& books, LoanNode*& head) {
-    int day = readInt("> День перевірки (1..100000): ");
-    if (day < 1 || day > MAX_DAY) {
-        printf("\n  %s[ ! ] Помилка: день має бути від 1 до %d.%s\n\n", CLR_RED, MAX_DAY, CLR_RESET);
+    int day = 0;
+    if (!readInt("> День перевірки (1..100000): ", 1, MAX_DAY, day)) {
         return;
     }
     bool any = false;
@@ -713,10 +810,9 @@ void sortByYear(BookArray& books, bool asc = true) {
 }
 
 // 9
-void deleteBook(BookArray& books) {
-    int id = readInt("> ID книги для видалення    : ");
-    if (id < 1 || id > MAX_ID) {
-        printf("\n  %s[ ! ] Помилка: ID має бути від 1 до %d!%s\n\n", CLR_RED, MAX_ID, CLR_RESET);
+void deleteBook(BookArray& books, OpNode*& undoOp) {
+    int id = 0;
+    if (!readInt("> ID книги для видалення (1..9999): ", 1, MAX_ID, id)) {
         return;
     }
     int index = findBookIndexById(books, id);
@@ -736,6 +832,7 @@ void deleteBook(BookArray& books) {
     }
     string title = books.data[index].title;
     removeBookAt(books, index);
+    purgeOpsForBook(undoOp, id);
 
     printf("\n  %s+---------- Книгу видалено з фонду ----------+%s\n", CLR_GREEN, CLR_RESET);
     printf("  | ID     : #%-32d |\n", id);
@@ -790,9 +887,8 @@ void readBookPreview(const BookArray& books) {
         return;
     }
 
-    int id = readInt("> Введіть ID книги для читання: ");
-    if (id < 1 || id > MAX_ID) {
-        printf("\n  %s[ ! ] Помилка: ID має бути від 1 до %d.%s\n\n", CLR_RED, MAX_ID, CLR_RESET);
+    int id = 0;
+    if (!readInt("> Введіть ID книги для читання (1..9999): ", 1, MAX_ID, id)) {
         return;
     }
 
@@ -829,9 +925,8 @@ void showBooksStatus(const BookArray& books, const LoanNode* loansHead) {
         return;
     }
 
-    int currentDay = readInt("> Введіть поточний день (1..100000): ");
-    if (currentDay < 1 || currentDay > MAX_DAY) {
-        printf("\n  %s[ ! ] Помилка: день має бути від 1 до %d.%s\n\n", CLR_RED, MAX_DAY, CLR_RESET);
+    int currentDay = 0;
+    if (!readInt("> Введіть поточний день (1..100000): ", 1, MAX_DAY, currentDay)) {
         return;
     }
 
@@ -850,8 +945,10 @@ void showBooksStatus(const BookArray& books, const LoanNode* loansHead) {
                    book.id, book.title.c_str(), copies,
                    CLR_GREEN, "Вільна", CLR_RESET, "-");
         } else {
+            bool printedLoan = false;
             for (const LoanNode* cur = loansHead; cur != nullptr; cur = cur->next) {
                 if (cur->bookId == book.id) {
+                    printedLoan = true;
                     char heldInfo[64];
                     if (currentDay >= cur->issueDay) {
                         int daysHeld = currentDay - cur->issueDay;
@@ -866,6 +963,11 @@ void showBooksStatus(const BookArray& books, const LoanNode* loansHead) {
                                cur->readerName.c_str(), heldInfo);
                     }
                 }
+            }
+            if (!printedLoan) {
+                printf("  | #%-4d | %-22.22s | %-7s | %s%-25s%s | %-14s |\n",
+                       book.id, book.title.c_str(), copies,
+                       CLR_YELLOW, "На руках", CLR_RESET, "-");
             }
         }
     }
@@ -1124,7 +1226,11 @@ int main() {
        
         printMainMenu();
 
-        int choice = readInt("Оберіть пункт меню: ");
+        int choice = 0;
+        if (!readInt("Оберіть пункт меню (0..12): ", 0, 12, choice)) {
+            running = false;
+            break;
+        }
 
         switch (choice) {
         case 0:
@@ -1166,24 +1272,16 @@ int main() {
             printf("  | %-47s |\n", "2. За спаданням  (новіші -> старіші)");
             printf("  +--------------------------------------+\n");
 
-            int sortChoice = readInt("> Оберіть напрямок сортування: ");
-            bool sortBool = true;
-
-            if (sortChoice == 1) {
-                sortBool = true;
-            } else if (sortChoice == 2) {
-                sortBool = false;
-            } else {
-                printf("\n  %s[ ! ] Невірний вибір. Сортування скасовано.%s\n\n", CLR_RED, CLR_RESET);
+            int sortChoice = 0;
+            if (!readInt("> Оберіть напрямок сортування (1..2): ", 1, 2, sortChoice)) {
                 break;
             }
-
-            sortByYear(books, sortBool);
+            sortByYear(books, sortChoice == 1);
             break;
         }
         case 9:
             printDeleteBookHeader();
-            deleteBook(books);
+            deleteBook(books, undoTop);
             break;
         case 10:
             printUndoHeader();
