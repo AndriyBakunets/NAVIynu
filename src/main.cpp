@@ -10,7 +10,6 @@
 #include <windows.h>
 #endif
 
-/* Кольори ANSI */
 static const char* CLR_RESET  = "\033[0m";
 static const char* CLR_GRAY   = "\033[90m";
 static const char* CLR_RED    = "\033[91m";
@@ -18,22 +17,22 @@ static const char* CLR_GREEN  = "\033[92m";
 static const char* CLR_YELLOW = "\033[93m";
 static const char* CLR_CYAN   = "\033[96m";
 
-/* Мова інтерфейсу: LANG_UA або LANG_EN, обирається на старті */
 #define LANG_UA 0
 #define LANG_EN 1
 static int g_lang = LANG_UA;
 
-/* Повертає рядок потрібною мовою */
 static const char* T(const char* ua, const char* en) {
-    return g_lang == LANG_EN ? en : ua;
+    if (g_lang == LANG_EN) {
+        return en;
+    } else {
+        return ua;
+    }
 }
 
-/* Правила бібліотеки */
 #define LOAN_DAYS            14
 #define FINE_PER_DAY         2
 #define MAX_BOOKS_PER_READER 3
 
-/* Обмеження введення і розміри буферів */
 #define MIN_ID         1
 #define MAX_ID         999999
 #define MIN_YEAR       1450
@@ -47,14 +46,14 @@ static const char* T(const char* ua, const char* en) {
 #define MAX_DAY        100000
 #define MENU_MIN       0
 #define MENU_MAX       11
-#define DESC_MAX_CHARS 200   /* максимальна довжина опису в символах */
-#define DESC_BUF       512   /* буфер для опису (UTF-8, кирилиця займає 2 байти) */
+#define DESC_MAX_CHARS 200
+#define DESC_BUF       512
 #define TEXT_BUF       512
 #define LINE_LEN       256
-#define DESC_WRAP      60    /* ширина переносу опису в картці */
+#define DESC_WRAP      60
 #define CARD_MAX_LINES 16
+#define SHELF_PER_ROW  8
 
-/* Ширини колонок таблиці книг */
 #define W_ID     7
 #define W_TITLE  24
 #define W_AUTHOR 18
@@ -62,7 +61,6 @@ static const char* T(const char* ua, const char* en) {
 #define W_FREE   9
 #define W_CNT    6
 
-/* Меню і картки */
 #define MENU_COL   30
 #define KV_LABEL_W 12
 
@@ -81,14 +79,13 @@ typedef struct {
     char descEN[DESC_BUF];
 } Book;
 
-/* Динамічний масив книг */
 typedef struct {
     Book* data;
     int size;
     int capacity;
 } BookArray;
 
-/* Однозв'язний список позичок, нові вузли додаються на початок */
+/* Нові позички додаються на початок списку */
 typedef struct LoanNode {
     int bookId;
     char reader[MAX_READER_LEN + 1];
@@ -96,7 +93,6 @@ typedef struct LoanNode {
     struct LoanNode* next;
 } LoanNode;
 
-/* Стек для скасування дій, остання операція зверху */
 typedef struct OpNode {
     OpType type;
     int bookId;
@@ -105,7 +101,6 @@ typedef struct OpNode {
     struct OpNode* next;
 } OpNode;
 
-/* Картка з рядками для виводу */
 typedef struct {
     char lines[CARD_MAX_LINES][TEXT_BUF];
     int count;
@@ -115,13 +110,11 @@ static BookArray g_books;
 static LoanNode* g_loans = NULL;
 static OpNode*   g_undo  = NULL;
 
-/* Допоміжні функції для рядків */
-
 static int uchar(char c) {
     return (unsigned char)c;
 }
 
-/* Ширина рядка в символах: байти продовження UTF-8 не рахуються */
+/* Байти продовження UTF-8 (10xxxxxx) не рахуються як окремі символи */
 static int displayWidth(const char* s) {
     int w = 0;
     for (const char* p = s; *p; p++) {
@@ -138,7 +131,6 @@ static void repeatChar(char c, int n) {
     }
 }
 
-/* Друкує рядок рівно на width символів: доповнює пробілами або обрізає з ".." */
 static void printFit(const char* s, int width) {
     int dw = displayWidth(s);
     if (dw <= width) {
@@ -161,7 +153,6 @@ static void printFit(const char* s, int width) {
     repeatChar(' ', width - (w + 2));
 }
 
-/* Порівняння без урахування регістру */
 static bool equalsCI(const char* a, const char* b) {
     while (*a && *b) {
         if (tolower(uchar(*a)) != tolower(uchar(*b))) {
@@ -173,7 +164,6 @@ static bool equalsCI(const char* a, const char* b) {
     return *a == '\0' && *b == '\0';
 }
 
-/* Чи входить needle у hay, без урахування регістру */
 static bool containsCI(const char* hay, const char* needle) {
     size_t nl = strlen(needle);
     if (nl == 0) {
@@ -192,7 +182,6 @@ static bool containsCI(const char* hay, const char* needle) {
     return false;
 }
 
-/* Прибирає пробіли на початку і в кінці */
 static void trimInPlace(char* s) {
     size_t n = strlen(s);
     size_t b = 0;
@@ -207,7 +196,6 @@ static void trimInPlace(char* s) {
     s[e - b] = '\0';
 }
 
-/* Замінює подвійні пробіли одинарними */
 static void collapseSpaces(char* s) {
     int j = 0;
     bool prevSpace = false;
@@ -220,8 +208,6 @@ static void collapseSpaces(char* s) {
     }
     s[j] = '\0';
 }
-
-/* Повідомлення і картки */
 
 static void printError(const char* msg) {
     printf("\n  %s[ ! ] %s%s\n\n", CLR_RED, msg, CLR_RESET);
@@ -242,7 +228,6 @@ static void cardAdd(Card* c, const char* text) {
     }
 }
 
-/* Рядок виду "Підпис      : значення" з вирівняними двокрапками */
 static void cardKv(Card* c, const char* label, const char* value) {
     char buf[TEXT_BUF];
     int pad = KV_LABEL_W - displayWidth(label);
@@ -262,7 +247,6 @@ static void cardKvf(Card* c, const char* label, const char* fmt, ...) {
     cardKv(c, label, val);
 }
 
-/* Розбиває текст на рядки по словах, щоб жоден рядок не був ширшим за width */
 static void cardAddWrapped(Card* c, const char* text, int width) {
     char line[TEXT_BUF] = "";
     int lw = 0;
@@ -304,7 +288,6 @@ static void cardAddWrapped(Card* c, const char* text, int width) {
     }
 }
 
-/* Опис у картці: перший рядок з підписом, решта з відступом */
 static void cardAddDescription(Card* c, const char* label, const char* text) {
     if (text[0] == '\0') {
         cardKv(c, label, T("(немає опису)", "(no description)"));
@@ -324,7 +307,6 @@ static void cardAddDescription(Card* c, const char* label, const char* text) {
     }
 }
 
-/* Картка з рамкою; ширина залежить від вмісту */
 static void printCard(const char* color, const char* title, const Card* c) {
     int textW = 40;
     if (displayWidth(title) + 4 > textW) {
@@ -359,8 +341,6 @@ static void printCard(const char* color, const char* title, const Card* c) {
     printf("+%s\n\n", CLR_RESET);
 }
 
-/* Таблиці */
-
 static const int TBL_W[6] = { W_ID, W_TITLE, W_AUTHOR, W_YEAR, W_FREE, W_CNT };
 
 static void printSepLine(const int* w, int n) {
@@ -382,7 +362,6 @@ static void printRowCells(const int* w, const char* const* cells, int n) {
     printf("\n");
 }
 
-/* Чи показувати книгу: за пошуковим запитом (NULL - без фільтра) і за наявністю */
 static bool bookVisible(const Book* b, const char* query, bool onlyAvail) {
     if (onlyAvail && b->availableCopies <= 0) {
         return false;
@@ -428,7 +407,38 @@ static void printBooksTable(const char* query, bool onlyAvail) {
     printSepLine(TBL_W, 6);
 }
 
-/* Заставка і меню */
+/* Полиця: корінець на кожну книгу, колір показує наявність */
+static void printShelf(void) {
+    printf("\n  ");
+    for (int i = 0; i < g_books.size; i++) {
+        const Book* b = &g_books.data[i];
+        const char* color;
+        if (b->availableCopies == b->totalCopies) {
+            color = CLR_GREEN;
+        } else if (b->availableCopies > 0) {
+            color = CLR_YELLOW;
+        } else {
+            color = CLR_RED;
+        }
+        printf("%s[%-6.6s]%s ", color, b->title, CLR_RESET);
+        if ((i + 1) % SHELF_PER_ROW == 0 && i + 1 < g_books.size) {
+            printf("\n  ");
+        }
+    }
+
+    int shown = g_books.size;
+    if (shown > SHELF_PER_ROW) {
+        shown = SHELF_PER_ROW;
+    }
+    printf("\n  %s", CLR_GRAY);
+    repeatChar('=', shown * 9);
+    printf("%s\n", CLR_RESET);
+
+    printf("  %s[ ]%s %s   %s[ ]%s %s   %s[ ]%s %s\n",
+           CLR_GREEN, CLR_RESET, T("всі вдома", "all in"),
+           CLR_YELLOW, CLR_RESET, T("частково", "partly out"),
+           CLR_RED, CLR_RESET, T("всі на руках", "all out"));
+}
 
 static void printSplashScreen(void) {
     printf("\n");
@@ -460,7 +470,6 @@ static void printSplashScreen(void) {
     printf("   +---------------------------------------------------------------------------+\n\n");
 }
 
-/* Один рядок меню: ліва і права колонка */
 static void menuRow(const char* l, const char* lc, const char* r, const char* rc) {
     printf("%s  ||||  %s", CLR_GRAY, CLR_RESET);
     printf("%s", lc);
@@ -525,42 +534,47 @@ static void printMainMenu(void) {
     printf("-'%s\n", CLR_RESET);
 }
 
-/* Заголовки розділів з ASCII-артом */
-
 static void printAddBookHeader(void) {
-    printf("\n                      .---------.\n");
-    printf("                     /         /|      _\n");
-    printf("                    +---------+ |    _| |_\n");
-    printf("                    |  ~~~~~  | |   |_   _|\n");
-    printf("                    |  ~~~~~  | |     |_|\n");
-    printf("                    |         |/\n");
-    printf("                    +---------+\n");
-    printf("                 [ %s ]\n\n", T("Додавання книги", "Add book"));
+    printf("\n");
+    printf("               %s*%s        .---------.      %s.   *%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("          %s.%s            /         /|      %s_%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                      +---------+ |    %s_| |_%s   %s*%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("               %s+%s      |  ~~~~~  | |   %s|_   _|%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("          %s*%s           |  ~~~~~  | |     %s|_|%s  %s.%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                      |         |/\n");
+    printf("             =========+=========+=========\n");
+    printf("                 ===[ %s ]===\n\n", T("Додавання книги", "Add book"));
 }
 
 static void printAllBooksHeader(void) {
+    char badge[64];
+    snprintf(badge, sizeof badge, T("%d книг(и)", "%d book(s)"), g_books.size);
+
     printf("\n\n");
-    printf("                               _____   _____   _____   \n");
-    printf("                              /    /| /    /| /    /|   \n");
-    printf("                             +----+ |+----+ |+----+ |    \n");
-    printf("                             | ~~ | || ~~ | || ~~ | |   \n");
-    printf("                             | C+ | || AI | || DB | |   \n");
-    printf("                             |    | ||    | ||    | |  \n");
-    printf("                             |____|/ |____|/ |____|/  \n");
+    printf("                               _____   _____   _____      .-----------.\n");
+    printf("                              /    /| /    /| /    /|    /  %s%s%s |\n",
+           CLR_YELLOW, T("У ФОНДІ:", "IN STOCK:"), CLR_RESET);
+    printf("                             +----+ |+----+ |+----+ |   |  %s", CLR_CYAN);
+    printFit(badge, 10);
+    printf("%s |\n", CLR_RESET);
+    printf("                             | ~~ | || ~~ | || ~~ | |    \\___________|\n");
+    printf("                             | C+ | || AI | || DB | |\n");
+    printf("                             |    | ||    | ||    | |\n");
+    printf("                             |____|/ |____|/ |____|/\n");
     printf("                         ==============================\n");
-    printf("                        [  %s  ]\n\n",
-           T("Каталог / Всі книги у фонді", "Catalog / All books"));
+    printf("                      ===[ %s ]===\n\n", T("Каталог / Всі книги у фонді", "Catalog / All books"));
 }
 
 static void printSearchBookHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     .---.\n");
-    printf("     +---------+ |    /     \\\n");
-    printf("     |  ~~~~~  | |   |   ?   |\n");
-    printf("     |  ~~~~~  | |    \\     /\n");
-    printf("     |         |/      '---'\\\n");
-    printf("     +---------+             \\\n");
-    printf("     [ %s ]\n\n", T("Пошук книги у фонді", "Search book in stock"));
+    printf("\n\n");
+    printf("                     .---------.\n");
+    printf("         .-----.    /         /|     %s.---.%s\n", CLR_CYAN, CLR_RESET);
+    printf("        | [A-M] |  +---------+ |    %s/     \\%s\n", CLR_CYAN, CLR_RESET);
+    printf("        |-------|  |  ~~~~~  | |   %s|   %s?%s   |%s\n", CLR_CYAN, CLR_YELLOW, CLR_CYAN, CLR_RESET);
+    printf("        | [N-Z] |  |  ~~~~~  | |    %s\\     /%s\n", CLR_CYAN, CLR_RESET);
+    printf("        '-------'  |         |/      %s'---'\\%s\n", CLR_CYAN, CLR_RESET);
+    printf("       ============+=========+=============%s \\ %s======\n", CLR_CYAN, CLR_RESET);
+    printf("                ===[ %s ]===\n\n", T("Пошук книги у фонді", "Search book in stock"));
 }
 
 static void printAvailableHeader(void) {
@@ -575,83 +589,88 @@ static void printAvailableHeader(void) {
 }
 
 static void printIssueBookHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|      __\n");
-    printf("     +---------+ |    __\\ \\\n");
-    printf("     |  ~~~~~  | |   |___  \\\n");
-    printf("     |  ~~~~~  | |      /  /\n");
-    printf("     |         |/      /_ /\n");
-    printf("     +---------+\n");
-    printf("    [ %s ]\n\n", T("Видача книги читачу", "Issue book to reader"));
+    printf("\n\n");
+    printf("                      .---------.____\n");
+    printf("               %s*%s     /         /|    |   %s-->%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("                    +---------+ |%sOUT %s|  %s-->%s\n", CLR_YELLOW, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("            %s.%s       |  ~~~~~  | |____|\n", CLR_CYAN, CLR_RESET);
+    printf("                    |  ~~~~~  | |      %s*%s\n", CLR_CYAN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("             =======+=========+==========\n");
+    printf("                 ===[ %s ]===\n\n", T("Видача книги читачу", "Issue book to reader"));
 }
 
 static void printReturnBookHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|       __\n");
-    printf("     +---------+ |      / /__\n");
-    printf("     |  ~~~~~  | |     /  ___|\n");
-    printf("     |  ~~~~~  | |     \\_ \\\n");
-    printf("     |         |/        \\_\\\n");
-    printf("     +---------+\n");
-    printf("   [ %s ]\n\n", T("Повернення книги у фонд", "Return book to stock"));
+    printf("\n\n");
+    printf("               %s*%s      .---------.          %s/%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                     /         /|         %s/%s\n", CLR_GREEN, CLR_RESET);
+    printf("            %s.%s       +---------+ |   %s\\    /%s   %s*%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                    |  ~~~~~  | |    %s\\  /%s\n", CLR_GREEN, CLR_RESET);
+    printf("                    |  ~~~~~  | |     %s\\/%s     %s.%s\n", CLR_GREEN, CLR_RESET, CLR_GREEN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("             =======+=========+=============\n");
+    printf("              ===[ %s ]===\n\n", T("Повернення книги у фонд", "Return book to stock"));
 }
 
 static void printDebtorsHeader(void) {
-    printf("\n\n\n                    .---------.\n");
-    printf("                   /         /|      _ \n");
-    printf("                  +---------+ |     | |\n");
-    printf("                  |  ~~~~~  | |     | |\n");
-    printf("                  |  ~~~~~  | |     |_|\n");
-    printf("                  |         |/      (_)\n");
-    printf("                  +---------+\n");
-    printf("                  [ %s ]\n\n", T("Перевірка боржників", "Debtors check"));
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("          %s.-----.%s    /         /|      %s_%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("           %s\\:::/%s    +---------+ |     %s| |%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("            %s) (%s     |  ~~~~~  | |     %s| |%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("           %s/ . \\%s    |  ~~~~~  | |     %s|_|%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s'-----'%s   |         |/      %s(_)%s\n", CLR_YELLOW, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("         ===========+=========+=============\n");
+    printf("                ===[ %s ]===\n\n", T("Перевірка боржників", "Debtors check"));
 }
 
 static void printBestSellerHeader(void) {
-    printf("\n\n\n                 .---------.\n");
-    printf("                /         /|      /\\\n");
-    printf("               +---------+ |   __/  \\__\n");
-    printf("               |  ~~~~~  | |   \\  **  /\n");
-    printf("               |  ~~~~~  | |    /_  _\\\n");
-    printf("               |         |/       \\/\n");
-    printf("               +---------+\n");
-    printf("              [ %s ]\n\n", T("Найпопулярніша книга", "Most popular book"));
+    printf("\n\n");
+    printf("                      .---------.      %s/\\%s\n", CLR_YELLOW, CLR_RESET);
+    printf("          %s.  .  .%s    /         /|   %s__/  \\__%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s|\\/|\\/|%s   +---------+ |   %s\\  **  /%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s|_____|%s   |  ~~~~~  | |    %s/_  _\\%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("                    |  ~~~~~  | |      %s\\/%s\n", CLR_YELLOW, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+==============\n");
+    printf("               ===[ %s ]===\n\n", T("Найпопулярніша книга", "Most popular book"));
 }
 
 static void printSortBooksHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     /\\  |\n");
-    printf("     +---------+ |    /  \\ |\n");
-    printf("     |  ~~~~~  | |     ||  |\n");
-    printf("     |  ~~~~~  | |     || \\ /\n");
-    printf("     |         |/      ||  V\n");
-    printf("     +---------+\n");
-    printf("   [ %s ]\n\n", T("Сортування за роком", "Sort by year"));
+    printf("\n\n");
+    printf("                      .---------.     %s/\\  |%s\n", CLR_CYAN, CLR_RESET);
+    printf("           %s^%s         /         /|    %s/  \\ |%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("          %s/|\\%s       +---------+ |     %s||  |%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("           %s|%s        |  ~~~~~  | |     %s|| \\ /%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("           %s|%s        |  ~~~~~  | |     %s||  V%s\n", CLR_CYAN, CLR_RESET, CLR_CYAN, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+=============\n");
+    printf("                ===[ %s ]===\n\n", T("Сортування за роком", "Sort by year"));
 }
 
 static void printDeleteBookHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|    \\ \\ / /\n");
-    printf("     +---------+ |     \\ V /\n");
-    printf("     |  ~~~~~  | |     / . \\\n");
-    printf("     |  ~~~~~  | |    /_/ \\_\\\n");
-    printf("     |         |/\n");
-    printf("     +---------+\n");
-    printf("     [ %s ]\n\n", T("Видалення книги", "Delete book"));
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("          %s.-----.%s    /         /|    %s\\ \\ / /%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s| x x |%s   +---------+ |     %s\\ V /%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s| | | |%s   |  ~~~~~  | |     %s/ . \\%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("          %s'-----'%s   |  ~~~~~  | |    %s/_/ \\_\\%s\n", CLR_RED, CLR_RESET, CLR_RED, CLR_RESET);
+    printf("                    |         |/\n");
+    printf("         ===========+=========+=============\n");
+    printf("                 ===[ %s ]===\n\n", T("Видалення книги", "Delete book"));
 }
 
 static void printUndoHeader(void) {
-    printf("\n\n\n       .---------.\n");
-    printf("      /         /|     .----.\n");
-    printf("     +---------+ |    /  _   \\\n");
-    printf("     |  ~~~~~  | |   <==| |   |\n");
-    printf("     |  ~~~~~  | |        |__/\n");
-    printf("     |         |/\n");
-    printf("     +---------+\n");
-    printf("   [ %s ]\n\n", T("Скасування останньої дії", "Undo last action"));
+    printf("\n\n");
+    printf("                      .---------.\n");
+    printf("                    /         /|     %s.----.%s\n", CLR_YELLOW, CLR_RESET);
+    printf("           %s<---%s    +---------+ |    %s/  _   \\%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("          %s<---%s     |  ~~~~~  | |   %s<==| |   |%s\n", CLR_YELLOW, CLR_RESET, CLR_YELLOW, CLR_RESET);
+    printf("                   |  ~~~~~  | |        %s|__/%s\n", CLR_YELLOW, CLR_RESET);
+    printf("                   |         |/\n");
+    printf("         ==========+=========+==============\n");
+    printf("              ===[ %s ]===\n\n", T("Скасування останньої дії", "Undo last action"));
 }
-
-/* Пам'ять */
 
 static void freeLoans(void) {
     while (g_loans != NULL) {
@@ -687,16 +706,13 @@ static void* xmalloc(size_t n) {
     return p;
 }
 
-/* Введення і перевірка даних */
-
-/* Завершення при закритому вводі (Ctrl+D / Ctrl+Z) */
 static void onInputClosed(void) {
     printf("\n%s%s%s\n", CLR_RED, T("Ввід завершено.", "Input closed."), CLR_RESET);
     freeAll();
     exit(0);
 }
 
-/* Читає рядок з stdin. Якщо рядок довший за буфер, зайве відкидається */
+/* Довгий рядок обрізається до розміру буфера, зайві символи відкидаються */
 static void readLineRaw(const char* prompt, char* buf, int size) {
     printf("%s", prompt);
     fflush(stdout);
@@ -718,7 +734,6 @@ static void readLineRaw(const char* prompt, char* buf, int size) {
     }
 }
 
-/* Перетворює рядок на ціле число. Повертає false, якщо це не число або воно не влазить в int */
 static bool parseInt(const char* s, int* out) {
     if (*s == '\0') {
         return false;
@@ -756,28 +771,28 @@ static void printRangePrompt(char* out, int size, const char* label, int lo, int
     snprintf(out, size, "> %s (%d-%d): ", label, lo, hi);
 }
 
-/* Запитує ціле число в заданих межах, поки користувач не введе коректне значення */
 static int readInt(const char* prompt, int minV, int maxV) {
     char buf[TEXT_BUF];
-    for (;;) {
+    char msg[LINE_LEN];
+    while (true) {
         readLineRaw(prompt, buf, sizeof buf);
         trimInPlace(buf);
+
         int value = 0;
         if (!parseInt(buf, &value)) {
             printError(T("Введіть ціле число.", "Enter a whole number."));
         } else if (value < minV || value > maxV) {
-            char m[LINE_LEN];
-            snprintf(m, sizeof m,
+            snprintf(msg, sizeof msg,
                      T("Число має бути від %d до %d.", "Number must be from %d to %d."),
                      minV, maxV);
-            printError(m);
+            printError(msg);
         } else {
             return value;
         }
     }
 }
 
-/* Перевіряє текст. Повертає NULL, якщо все добре, інакше повідомлення про помилку */
+/* Повертає NULL, якщо текст коректний, інакше повідомлення про помилку */
 static const char* validateText(const char* s, int maxLen, TextKind kind) {
     if (s[0] == '\0') {
         return T("Поле не може бути порожнім.", "Field cannot be empty.");
@@ -820,9 +835,8 @@ static const char* validateText(const char* s, int maxLen, TextKind kind) {
     return NULL;
 }
 
-/* Запитує текст, поки він не пройде перевірку */
 static void readText(const char* prompt, int maxLen, TextKind kind, char* out, int outSize) {
-    for (;;) {
+    while (true) {
         readLineRaw(prompt, out, outSize);
         trimInPlace(out);
         collapseSpaces(out);
@@ -834,10 +848,9 @@ static void readText(const char* prompt, int maxLen, TextKind kind, char* out, i
     }
 }
 
-/* Відповідь y або n */
 static bool askYesNo(const char* prompt) {
     char buf[TEXT_BUF];
-    for (;;) {
+    while (true) {
         readLineRaw(prompt, buf, sizeof buf);
         trimInPlace(buf);
         if (buf[0] != '\0' && buf[1] == '\0') {
@@ -853,13 +866,12 @@ static bool askYesNo(const char* prompt) {
     }
 }
 
-/* Вибір мови на старті програми */
 static void chooseLanguage(void) {
     printf("\n  Оберіть мову / Choose language:\n");
     printf("  1. Українська\n");
     printf("  2. English\n\n");
     char buf[TEXT_BUF];
-    for (;;) {
+    while (true) {
         readLineRaw("> 1 / 2: ", buf, sizeof buf);
         trimInPlace(buf);
         if (strcmp(buf, "1") == 0) {
@@ -874,15 +886,12 @@ static void chooseLanguage(void) {
     }
 }
 
-/* Робота з книгами, позичками і стеком скасування */
-
 static void initBooks(void) {
     g_books.capacity = 4;
     g_books.size = 0;
     g_books.data = (Book*)xmalloc(sizeof(Book) * g_books.capacity);
 }
 
-/* Додає книгу в кінець масиву. Розмір масиву подвоюється, коли він заповнений */
 static void pushBook(const Book* b) {
     if (g_books.size == g_books.capacity) {
         int newCap = g_books.capacity * 2;
@@ -898,7 +907,6 @@ static void pushBook(const Book* b) {
     g_books.size++;
 }
 
-/* Видаляє книгу зі зсувом наступних елементів */
 static void removeBookAt(int index) {
     g_books.size--;
     for (int i = index; i < g_books.size; i++) {
@@ -915,7 +923,6 @@ static int findBookIndexById(int id) {
     return -1;
 }
 
-/* Шукає книгу з такою самою назвою і автором (без урахування регістру) */
 static int findDuplicate(const char* title, const char* author) {
     for (int i = 0; i < g_books.size; i++) {
         if (equalsCI(g_books.data[i].title, title) &&
@@ -984,7 +991,7 @@ static void pushOp(OpType type, int bookId, const char* reader, int issueDay) {
     g_undo = node;
 }
 
-/* Видаляє з історії скасування всі дії з книгою, яку видаляємо з каталогу */
+/* Інакше undo може змінити нову книгу з таким самим ID */
 static void purgeOpsForBook(int bookId) {
     OpNode* prev = NULL;
     OpNode* cur = g_undo;
@@ -1005,18 +1012,19 @@ static void purgeOpsForBook(int bookId) {
     }
 }
 
-/* Прострочка і штрафи */
-
 static int calcOverdue(int issueDay, int currentDay) {
     int overdue = currentDay - (issueDay + LOAN_DAYS);
-    return overdue < 0 ? 0 : overdue;
+    if (overdue < 0) {
+        return 0;
+    } else {
+        return overdue;
+    }
 }
 
 static long long calcFine(int issueDay, int currentDay) {
     return (long long)calcOverdue(issueDay, currentDay) * FINE_PER_DAY;
 }
 
-/* Сума штрафів по всіх позичках на вказаний день */
 static long long totalFine(int day) {
     long long sum = 0;
     for (const LoanNode* cur = g_loans; cur != NULL; cur = cur->next) {
@@ -1025,10 +1033,13 @@ static long long totalFine(int day) {
     return sum;
 }
 
-/* Опис книги */
-
 static void showDescriptionCard(const Book* b) {
-    const char* desc = (g_lang == LANG_EN) ? b->descEN : b->descUA;
+    const char* desc;
+    if (g_lang == LANG_EN) {
+        desc = b->descEN;
+    } else {
+        desc = b->descUA;
+    }
     Card c;
     cardInit(&c);
     cardKvf(&c, "ID", "#%d", b->id);
@@ -1038,7 +1049,6 @@ static void showDescriptionCard(const Book* b) {
     printCard(CLR_CYAN, T("Опис книги", "Book description"), &c);
 }
 
-/* Після таблиці користувач може вибрати ID і прочитати опис. Enter пропускає */
 static void askDescription(void) {
     char buf[TEXT_BUF];
     readLineRaw(T("> ID книги для опису (Enter - пропустити): ",
@@ -1063,13 +1073,12 @@ static void askDescription(void) {
     showDescriptionCard(&g_books.data[index]);
 }
 
-/* Пункти меню */
-
 static void showAllBooks(void) {
     if (g_books.size == 0) {
         printError(T("У бібліотеці поки немає книг.", "There are no books in the library yet."));
         return;
     }
+    printShelf();
     printBooksTable(NULL, false);
     char m[LINE_LEN];
     snprintf(m, sizeof m, T("Всього книг: %d", "Total books: %d"), g_books.size);
@@ -1133,7 +1142,6 @@ static void addBook(void) {
     printRangePrompt(p, sizeof p, T("Кількість примірників", "Number of copies"), 1, MAX_COPIES);
     int copies = readInt(p, 1, MAX_COPIES);
 
-    /* Опис необов'язковий, спочатку питаємо */
     char desc[TEXT_BUF] = "";
     if (askYesNo(T("Додати опис книги? (y/n): ", "Add a description? (y/n): "))) {
         snprintf(p, sizeof p, "> %s (max %d): ",
@@ -1185,7 +1193,7 @@ static void findByName(void) {
     askDescription();
 }
 
-/* Сортування вибором за роком. При однакових роках порядок за ID */
+/* При однакових роках порядок за ID */
 static void sortByYear(bool asc) {
     if (g_books.size == 0) {
         printError(T("Список книг порожній.", "The book list is empty."));
@@ -1198,7 +1206,11 @@ static void sortByYear(bool asc) {
             const Book* b = &g_books.data[target];
             bool less;
             if (a->year != b->year) {
-                less = asc ? (a->year < b->year) : (a->year > b->year);
+                if (asc) {
+                    less = (a->year < b->year);
+                } else {
+                    less = (a->year > b->year);
+                }
             } else {
                 less = a->id < b->id;
             }
@@ -1245,7 +1257,6 @@ static void deleteBook(void) {
 
     char title[LINE_LEN];
     snprintf(title, sizeof title, "%s", b->title);
-    /* Дії з цією книгою більше не потрібні. Інакше undo може змінити нову книгу з таким самим ID */
     purgeOpsForBook(id);
     removeBookAt(index);
 
@@ -1258,8 +1269,6 @@ static void deleteBook(void) {
                   "Undo history for this book has been cleared"));
     printCard(CLR_GREEN, T("Книгу видалено з фонду", "Book removed from stock"), &c);
 }
-
-/* Видача і повернення */
 
 static void issueBook(void) {
     if (g_books.size == 0) {
@@ -1311,7 +1320,6 @@ static void issueBook(void) {
     printRangePrompt(p, sizeof p, T("День видачі", "Issue day"), MIN_DAY, MAX_DAY);
     int day = readInt(p, MIN_DAY, MAX_DAY);
 
-    /* Усі перевірки пройдено, тепер змінюємо стан */
     book->availableCopies--;
     book->borrowCount++;
     addLoan(id, reader, day);
@@ -1355,7 +1363,7 @@ static void returnBook(void) {
         return;
     }
 
-    /* Копіюємо дані позички до її видалення, бо після removeLoan вказівник недійсний */
+    /* Копіюємо дані до removeLoan, після нього вказівник на позичку недійсний */
     int issueDay = loan->issueDay;
     char realName[LINE_LEN];
     snprintf(realName, sizeof realName, "%s", loan->reader);
@@ -1410,8 +1418,12 @@ static void debtorsOnDay(void) {
         debtors++;
 
         int index = findBookIndexById(cur->bookId);
-        const char* title = (index != -1) ? g_books.data[index].title
-                                          : T("(видалено)", "(deleted)");
+        const char* title;
+        if (index != -1) {
+            title = g_books.data[index].title;
+        } else {
+            title = T("(видалено)", "(deleted)");
+        }
 
         char ob[32], fb[32];
         snprintf(ob, sizeof ob, T("%d дн.", "%d days"), overdue);
@@ -1446,7 +1458,6 @@ static void bestSeller(void) {
         printError(T("Видач ще не було.", "No books have been issued yet."));
         return;
     }
-    /* Лідерів може бути кілька, виводимо всіх */
     for (int i = 0; i < g_books.size; i++) {
         const Book* b = &g_books.data[i];
         if (b->borrowCount == maxCount) {
@@ -1461,10 +1472,12 @@ static void bestSeller(void) {
     }
 }
 
-/* Скасування останньої дії */
-
 static const char* opName(OpType t) {
-    return t == OP_ISSUE ? T("ВИДАЧА", "ISSUE") : T("ПОВЕРНЕННЯ", "RETURN");
+    if (t == OP_ISSUE) {
+        return T("ВИДАЧА", "ISSUE");
+    } else {
+        return T("ПОВЕРНЕННЯ", "RETURN");
+    }
 }
 
 static void undoLastOperation(void) {
@@ -1473,7 +1486,7 @@ static void undoLastOperation(void) {
         return;
     }
 
-    /* Дію знімаємо зі стеку в будь-якому разі */
+    /* Дію знімаємо зі стеку в будь-якому разі, навіть якщо скасувати не вдасться */
     OpNode* op = g_undo;
     g_undo = op->next;
 
@@ -1519,8 +1532,6 @@ static void undoLastOperation(void) {
     free(op);
 }
 
-/* Тестові дані: книги і позички, що додаються при запуску */
-
 static void addSeedBook(int id, const char* title, const char* author, int year, int copies,
                         const char* descUA, const char* descEN) {
     Book b;
@@ -1537,7 +1548,7 @@ static void addSeedBook(int id, const char* title, const char* author, int year,
     pushBook(&b);
 }
 
-/* Видача без перевірок, лише для тестових даних */
+/* Без перевірок доступності, лише для тестових даних */
 static void seedIssue(int id, const char* reader, int day) {
     int index = findBookIndexById(id);
     if (index == -1) {
@@ -1550,7 +1561,7 @@ static void seedIssue(int id, const char* reader, int day) {
 }
 
 static void loadTestData(void) {
-    /* Kobzar має 3 примірники: після двох видач один лишається вільним */
+    /* 3 примірники Kobzar: після двох видач один лишається вільним */
     addSeedBook(1, "Kobzar", "Shevchenko", 1840, 3,
                 "Збірка поезій Тараса Шевченка, що стала основою нової української "
                 "літератури. Твори про долю України, кріпацтво та прагнення волі.",
@@ -1585,7 +1596,7 @@ int main(void) {
 
     printSplashScreen();
 
-    for (;;) {
+    while (true) {
         printMainMenu();
         int choice = readInt(T("Оберіть пункт меню: ", "Choose menu item: "),
                              MENU_MIN, MENU_MAX);
