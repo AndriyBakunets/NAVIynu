@@ -15,3 +15,4 @@ run: all
 
 clean:
 	rm -f $(TARGET) $(TARGET).exe *.o
+
